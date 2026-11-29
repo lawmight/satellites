@@ -184,11 +184,11 @@ export function countryCodeOf(english: string): string | undefined {
  * The countries read by CLDR's short name on screen (owner, 2026-11-19): Hong Kong and Macao in every language, English
  * included (the long names are officialese in a where line: "Hong Kong SAR China", "R.A.S. chinoise de Hong Kong"), and
  * Palestine in Arabic and Indonesian (فلسطين, Palestina, for الأراضي الفلسطينية and Wilayah Palestina; the other
- * languages keep the long name), and the United States in Hindi (अमेरिका, as Hindi says it and its curated places
- * write it, for संयुक्त राज्य) and German (USA, docs/i18n/de.md §6.7: Vereinigte Staaten is stiff in a where line).
+ * languages keep the long name), and the United States in German and Hungarian (USA, docs/i18n/de.md §6.7 and hu.md
+ * §8.3: Vereinigte Staaten and Egyesült Államok are stiff in a where line).
  * Never the short style wholesale: it turns the US and the UK into "US" and "UK".
  */
-const SHORT_NAMES: Record<string, true | readonly Locale[]> = { HK: true, MO: true, PS: ['ar', 'id'], US: ['hi', 'de'] }
+const SHORT_NAMES: Record<string, true | readonly Locale[]> = { HK: true, MO: true, PS: ['ar', 'id'], US: ['de', 'hu'] }
 /**
  * Names a language's guide fixes whatever the browser says: CLDR's German long name for the Palestinian territories
  * became Palästina in Chromium (157), which de.md §6.7 rejects as politically loaded.
@@ -256,7 +256,7 @@ function spelledOut(name: string, cc: string, locale: Locale): string {
  * name is the query as typed, accents and all, leads one whose name only folds to it (Nha Trang the city, not Nhà
  * Trắng, the White House). An old name's landmark
  * row (Kiev, Peking: how the list finds the city by it in English) gives way to the city an alternate names at its spot
- * (Kyiv for an Italian's Kiev, Peking for a German's). A query with no Latin key (Cyrillic, Persian, Devanagari) is
+ * (Kyiv for an Italian's Kiev, Peking for a German's). A query with no Latin key (Cyrillic, Persian) is
  * answered by the alternates alone; with none, []. `variants` are the query as the language also types it, matched as
  * the query is (Muenster for Münster: ./exonyms.ts exonymVariants). `ownArea` says where the language's readers hold
  * the land to be their own though the data files it elsewhere or nowhere (./exonyms.ts exonymContested: the Paracels

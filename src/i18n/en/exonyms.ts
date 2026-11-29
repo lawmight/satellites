@@ -1,9 +1,10 @@
 /**
  * Place names in the visitor's language, for display only (src/imagery/exonyms.ts reads it): the name a German, an
- * Italian, a Ukrainian, a Russian, a Vietnamese, a Persian or a Hindi map gives a town or region that the place data
- * (GeoNames, and the geocoders asked in English) names in English, and the Korean names of four places Korean readers
- * know by another name. The same names let a search typed in the visitor's language find the place offline (Москва,
- * Ha Noi, Mailand). English has none: an English page shows every name exactly as it came, and downloads no table.
+ * Italian, a Ukrainian, a Russian, a Vietnamese, a Persian or a Hungarian map gives a town or region that the place
+ * data (GeoNames, and the geocoders asked in English) names in English, and the Korean names of four places Korean
+ * readers know by another name. The same names let a search typed in the visitor's language find the place offline
+ * (Москва, Ha Noi, Mailand, Becs). English has none: an English page shows every name exactly as it came, and
+ * downloads no table.
  *
  * TRANSLATORS: not written by hand, except Korean's four (src/i18n/ko/exonyms.ts, the owner's). The other tables are
  * generated from GeoNames by scripts/build-exonyms.ts (src/i18n/<locale>/exonyms.gen.ts, never edited): a wrong name
@@ -58,7 +59,7 @@ export interface ExonymsNamespace {
   umlauts?: boolean
   /**
    * The language writes another script than Latin and its table names the where line's regions (Ukrainian, Russian,
-   * Persian, Hindi): under a label in its script, a part of the where line it has no name for is left out rather than
+   * Persian): under a label in its script, a part of the where line it has no name for is left out rather than
    * shown in Latin letters beside it. Korean's where line stays the data's (owner, ko/exonyms.ts).
    */
   ownScript?: boolean

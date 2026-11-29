@@ -3,7 +3,7 @@ import { searchSource } from '@/app/telemetry'
 import type { Place } from '@/types'
 import { isTimeout, liveFor, parseLive, parseStats, RANGES } from './api'
 import { mockLive, mockStats } from './fixture'
-import { browserLangReach, browserLanguageName, fmtBucket, fmtPct, funnelShares, languageName, niceMax, SOURCE_NAMES, translationFor, type FunnelStage } from './format'
+import { browserLangReach, browserLanguageName, fmtBucket, fmtPct, funnelShares, languageName, niceMax, RETIRED_LANGUAGES, SOURCE_NAMES, translationFor, type FunnelStage } from './format'
 import { LOCALE_INFO, LOCALES } from '../../api/_lib/i18n/locales'
 import { liveSeries } from './live'
 import { BAND, DUST_BELOW, cellKey, dustCount, fmtLatLon, fmtShort, keyCounts, maxCircles, nameSpots, placeMap, placeTags, spotRadius, type Found } from './placeMap'
@@ -154,10 +154,14 @@ describe('languages (0027)', () => {
     expect(languageName('pt-BR')).toBe('Portuguese')
     expect(languageName('xx')).toBe('xx')
   })
-  it('is in the fixture: every language, fewer tabs than sessions, nothing cut', () => {
+  it('names a language the app used to speak, and says it is retired (Hindi, 0032)', () => {
+    expect(languageName('hi')).toBe('Hindi (retired)')
+    for (const code of Object.keys(RETIRED_LANGUAGES)) expect(LOCALES as readonly string[]).not.toContain(code)
+  })
+  it('is in the fixture: every language and the retired one, fewer tabs than sessions, nothing cut', () => {
     const m = mockStats('7d', Date.UTC(2026, 10, 19, 12))
     const rows = m.top['session.lang']
-    expect(rows.map((r) => r[0]).sort()).toEqual([...LOCALES].sort())
+    expect(rows.map((r) => r[0]).sort()).toEqual([...LOCALES, ...Object.keys(RETIRED_LANGUAGES)].sort())
     expect(m.dimTotals['session.lang']).toBe(rows.reduce((a, r) => a + r[1], 0))
     expect(m.dimTotals['session.lang']).toBeLessThanOrEqual(m.recorded.session)
   })

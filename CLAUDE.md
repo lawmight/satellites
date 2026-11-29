@@ -49,7 +49,11 @@
   `supabase/migrations/0031_*`: 0029 adds `support_click`, the Buy Me a Coffee link's presses by place, 0030
   two more places, and 0031 where a search's wait went: eight numbers on `results`, from a quarter of tabs,
   `searchLegs` in `src/app/telemetry.ts`, on the admin page beside SPEED). A new enum value (a search source, an
-  action) is silently stored as null until a migration adds it.
+  action) is silently stored as null until a migration adds it. So is a tab's language: `log_events` lists the app's
+  locales (latest definition in `supabase/migrations/0032_*`, which put Hungarian in Hindi's place), and
+  `api/e.test.ts` fails until that list is `LOCALES` letter for letter, so a locale added or removed needs a migration.
+  A language the app no longer speaks keeps its stored tabs: the admin page names it as retired
+  (`RETIRED_LANGUAGES` in `src/admin/format.ts`).
 - A migration can be tried without production: PostgreSQL 16 is in cloud containers (`/usr/lib/postgresql/16/bin`,
   run as `postgres`, data outside `/tmp`). Every migration applies in order given roles `anon`, `authenticated`,
   `service_role`, schema `extensions` with pgcrypto, an `auth` schema (`users`, `role()`, `uid()`, `jwt()`) and a

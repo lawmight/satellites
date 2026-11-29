@@ -8,10 +8,8 @@ import { afterAll, describe, expect, it, vi } from 'vitest'
 import { setBundleForTests } from '@/i18n/runtime'
 import deExonyms from '@/i18n/de/exonyms'
 import ruExonyms from '@/i18n/ru/exonyms'
-import hiExonyms from '@/i18n/hi/exonyms'
 import deNames from '@/i18n/de/exonyms.gen'
 import ruNames from '@/i18n/ru/exonyms.gen'
-import hiNames from '@/i18n/hi/exonyms.gen'
 import { displayLabel, searchPlaces } from './geocode'
 import { ensureExonyms } from './exonyms'
 
@@ -42,7 +40,7 @@ describe('a country by the name its where line shows', () => {
       return Response.json({ results: [], features: [] })
     })
     const first = async (q: string) => (await searchPlaces(q))[0]
-    const as = async (locale: 'de' | 'ru' | 'hi', ns: typeof deExonyms, names: string) => {
+    const as = async (locale: 'de' | 'ru', ns: typeof deExonyms, names: string) => {
       setBundleForTests(locale, { exonyms: { ...ns, names, load: undefined } })
       await ensureExonyms()
     }
@@ -51,8 +49,6 @@ describe('a country by the name its where line shows', () => {
     expect(palestine).toMatchObject({ label: 'Palestinian Territory', countryCode: 'ps' })
     expect(displayLabel(palestine)).toBe('Palästinensische Autonomiegebiete')
     expect(await first('USA')).toMatchObject({ label: 'United States', countryCode: 'us' })
-    await as('hi', hiExonyms, hiNames)
-    expect(await first('अमेरिका')).toMatchObject({ label: 'United States', countryCode: 'us' })
     await as('ru', ruExonyms, ruNames)
     const myanmar = await first('Мьянма')
     expect([myanmar.label, myanmar.countryCode, displayLabel(myanmar)]).toEqual(['Myanmar', 'mm', 'Мьянма (Бирма)'])

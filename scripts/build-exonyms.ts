@@ -1,6 +1,6 @@
 /**
- * Generate the place-name display tables: src/i18n/<de|it|uk|ru|vi|fa|hi>/exonyms.gen.ts, the names those languages
- * give the places the data names in English (München, Mosca, Київ, Москва, Hà Nội, تهران, नई दिल्ली), read by
+ * Generate the place-name display tables: src/i18n/<de|it|uk|ru|vi|fa|hu>/exonyms.gen.ts, the names those languages
+ * give the places the data names in English (München, Mosca, Київ, Москва, Hà Nội, تهران, Bécs), read by
  * src/imagery/exonyms.ts. Which names, and why, is scripts/exonyms.ts; this script only reads GeoNames and writes the
  * tables. It never touches the offline place list (public/places, scripts/build-places.ts): each rebuild of that adds
  * ~10 MB to git history, while a table is a few kB.
@@ -12,11 +12,16 @@
  * castles, islands and airports, Rules.homeFeatures), and the hand-made OVERRIDES and search ALIASES. Countries are not
  * in it: the browser names them (Intl.DisplayNames).
  *
- * Usage: NODE_OPTIONS=--max-old-space-size=6000 npm run data:exonyms <dir with the GeoNames downloads> The dir must
- * hold cities500.zip, admin1CodesASCII.txt, allCountries.zip and alternateNamesV2.zip from
+ * Usage: NODE_OPTIONS=--max-old-space-size=6000 npm run data:exonyms <dir with the GeoNames downloads> [review dir]
+ * [languages]. The dir must hold cities500.zip, admin1CodesASCII.txt, allCountries.zip and alternateNamesV2.zip from
  * https://download.geonames.org/export/dump/ (~650 MB; needs `unzip` on the PATH). Keep the downloads out of the
  * repository. Takes ~1 minute and ~3 GB of memory, and prints each table's size; src/imagery/exonymTables.test.ts
  * checks the size budget.
+ *
+ * Every table is written unless languages are named (the last argument, their codes apart by commas: `hu`, `de,it`):
+ * GeoNames changes daily, so a newer download rewrites a few names in every table, and each of those is a name that
+ * changes on screen and should be read before it ships. To add or fix one language, name it; the others stay as
+ * committed until someone reads theirs.
  *
  * Source: GeoNames (CC BY 4.0).
  */
@@ -35,7 +40,7 @@ import ukPlaces from '../src/i18n/uk/places'
 import ruPlaces from '../src/i18n/ru/places'
 import viPlaces from '../src/i18n/vi/places'
 import faPlaces from '../src/i18n/fa/places'
-import hiPlaces from '../src/i18n/hi/places'
+import huPlaces from '../src/i18n/hu/places'
 import { placeKey } from '../src/imagery/placeKey'
 import {
   addDisplay,
@@ -57,10 +62,14 @@ import {
   type Named,
 } from './exonyms'
 
-const SRC = process.argv[2]
+/** The last argument, if it lists table languages (`hu`, `de,it`): only those tables are written. */
+const isLangs = (arg: string | undefined) => !!arg && arg.split(',').every((l) => (LANGS as readonly string[]).includes(l))
+const ARGS = process.argv.slice(2)
+const ONLY = isLangs(ARGS.at(-1)) ? (ARGS.pop()!.split(',') as Lang[]) : undefined
+const SRC = ARGS[0]
 /** Optional: a directory (outside the repository) to write each table's names into, one per line, for review. */
-const REVIEW = process.argv[3]
-if (!SRC) throw new Error('usage: tsx scripts/build-exonyms.ts <geonames dir> [review dir]')
+const REVIEW = ARGS[1]
+if (!SRC) throw new Error('usage: tsx scripts/build-exonyms.ts <geonames dir> [review dir] [languages, e.g. hu or de,it]')
 
 /** Feature codes left out, as the offline list leaves them out: historical, abandoned or destroyed places. */
 const SKIP = new Set(['PPLH', 'PPLQ', 'PPLW', 'PPLCH', 'PPLR'])
@@ -105,7 +114,7 @@ const CURATED_IN: Record<Lang, Record<string, { label: string }>> = {
   ru: ruPlaces,
   vi: viPlaces,
   fa: faPlaces,
-  hi: hiPlaces,
+  hu: huPlaces,
 }
 /** The offline list's landmark rows (`CC|key`): a curated place that is a city has none (the town's row is it). */
 const LANDMARK_ROWS = new Set(
@@ -336,7 +345,7 @@ async function main() {
   const landmarkNames = new Set(LANDMARKS.map(([name, , , , cc]) => `${cc.toUpperCase()}:${placeKey(name)}`))
 
   const report: string[] = []
-  for (const lang of LANGS) {
+  for (const lang of ONLY ?? LANGS) {
     const rules = RULES[lang]
     const over = OVERRIDES[lang]
     const table: DisplayTable = new Map()
@@ -350,15 +359,17 @@ async function main() {
     }
     const spellings = (id: string, name: string) => englishOf(id, name, rules.latin)
 
-    // Towns: the large ones everywhere and every capital, more in the neighbours the rules list, more at home, and
-    // every regional seat at home (Magadan, Gangtok, Batken), and the towns the rules add by name (Rules.include).
+    // Towns: the large ones everywhere and every capital, more in the neighbours the rules list (countries, or a
+    // country's first-level regions: Transylvania's counties in Hungarian, not all of Romania), more at home, and
+    // every regional seat at home (Magadan, Batken), and the towns the rules add by name (Rules.include).
     const included = new Set(rules.include ?? [])
+    const near = rules.near
     const inTable = (t: Town, home: boolean) =>
       included.has(t.id) ||
       !!over[t.id] ||
       (home
         ? !t.section && (t.pop >= rules.homeMinPop || (t.seat && t.pop >= SEAT_MIN_POP))
-        : rules.abroad(t) || (!t.section && !!rules.near?.countries.includes(t.cc) && t.pop >= rules.near.minPop))
+        : rules.abroad(t) || (!t.section && !!near && t.pop >= near.minPop && near.countries.some((c) => c === t.cc || c === t.admin1)))
     /**
      * At home, a Latin table keeps the data's name where it is already written in the language (Biên Hòa, Köln), as
      * the language writes it (`own`: Đà Lạt for GeoNames' Ðà Lạt, Đông Triều for Thị Trấn Đông Triều), under its
@@ -392,7 +403,7 @@ async function main() {
       else small.push(t)
     }
     // Regions: every one at home, and abroad those of the countries the rules list, and any the language names by hand
-    // by its code (Crimea in Hindi, whose table names no other region of Ukraine). A Latin region whose English name
+    // by its code (Crimea in Persian, whose table names no other region of Ukraine). A Latin region whose English name
     // says what it is (Krasnodar Krai, Chelyabinsk Oblast, Opole Voivodeship, District of Columbia) is not named by a
     // bare name that is a town's in its country, in English or in the table (Krasnodar), or another region's (Altai);
     // a canton, a state or a city-state keeps its usual bare name (Zürich, Bayern, Berlin).

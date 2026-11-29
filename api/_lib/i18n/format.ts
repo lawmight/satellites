@@ -36,7 +36,7 @@ export const PLURALS = {
   ru: ['one', 'few', 'many', 'other'],
   vi: ['other'],
   fa: ['one', 'other'],
-  hi: ['one', 'other'],
+  hu: ['one', 'other'],
 } as const satisfies Record<Locale, readonly PluralCategory[]>
 
 export interface Fmt<L extends Locale = Locale> {

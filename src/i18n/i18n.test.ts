@@ -33,11 +33,13 @@ describe('locale matching', () => {
     expect(localeForTag('ru-RU')).toBe('ru')
     expect(localeForTag('fa-IR')).toBe('fa')
     expect(localeForTag('vi-VN')).toBe('vi')
-    expect(localeForTag('hi-IN')).toBe('hi')
     // A neighbour is never assumed: Belarusian and Tajik get English, not Russian or Persian
     expect(localeForTag('be')).toBeUndefined()
     expect(localeForTag('tg')).toBeUndefined()
     expect(localeForTag('enx')).toBeUndefined()
+    // Hindi was a language of the app until 2026-11-29: a browser that asks for it reads English now
+    expect(localeForTag('hi-IN')).toBeUndefined()
+    expect(matchLocale(['hi-IN', 'en-US'])).toBe('en')
   })
   it('takes the first language we speak, English when none', () => {
     expect(matchLocale(['be-BY', 'uk-UA', 'en'])).toBe('uk')

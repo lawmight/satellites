@@ -1,8 +1,8 @@
 /**
  * The search through a language's place names (src/imagery/exonyms.ts holds the display half): a query typed the way
- * the visitor's language writes a place (Москва, Ha Noi, Mailand, تهران, नई दिल्ली) finds the place the offline list
- * files under its English name, so a Cyrillic, Persian or Devanagari query is answered offline instead of by
- * Open-Meteo, and a Vietnamese one finds the capital Hà Nội before a hamlet of that name.
+ * the visitor's language writes a place (Москва, Ha Noi, Mailand, تهران) finds the place the offline list files under
+ * its English name, so a Cyrillic or Persian query is answered offline instead of by Open-Meteo, and a Vietnamese one
+ * finds the capital Hà Nội before a hamlet of that name.
  *
  * A chunk of its own, loaded with the table (exonyms.ts ensureExonyms) and only in a language that has one: English
  * downloads none of it. The table is indexed once, the first time a search reads it (~1,300 names: a scan per keystroke
@@ -71,10 +71,8 @@ const LOOK_ALIKE: Record<string, string> = { a: 'а', c: 'с', e: 'е', i: 'и',
  * hamza dropped: آ, أ, إ → ا, ئ → ی, ۀ → ه), so a name typed on an Arabic keyboard, or without its madda, finds the
  * Persian one; the tatweel and the zero-width joiners dropped. Cyrillic is read as both Ukrainian and Russian keyboards
  * type it (і, ї, ы → и; є, э → е; ґ → г: харкив and Харків meet), and a Latin look-alike inside a Cyrillic word (Кривий
- * Рiг with a Latin i) as the Cyrillic letter. Devanagari keeps its vowel signs and virama (placeKey would cut its words
- * at them), drops the nukta, which is typed both ways (ग़ाज़ियाबाद, गाजियाबाद), and writes a nasal before a consonant
- * one way (मुम्बई, मुंबई; रांची, राँची), and ॉ, ॅ as ा, े (मॉस्को, मास्को). Words stay apart by one space;
- * TypedName.compact drops them too (نیویورک, نیو یورک).
+ * Рiг with a Latin i) as the Cyrillic letter. A mark that is no accent stays in its word (placeKey would cut the word at
+ * it). Words stay apart by one space; TypedName.compact drops them too (نیویورک, نیو یورک).
  */
 export function typedKey(s: string): string {
   const folded = s
@@ -84,11 +82,7 @@ export function typedKey(s: string): string {
     .replace(/ك/g, 'ک')
     .replace(/[ةۀە]/g, 'ه')
     .replace(/[\u0653-\u0655]/g, '')
-    .replace(/[\u0900\u0901]/g, '\u0902')
-    .replace(/[ङञणनम]\u094d(?=[क-ह])/g, '\u0902')
-    .replace(/\u0949/g, '\u093e')
-    .replace(/\u0945/g, '\u0947')
-    .replace(/\p{Diacritic}/gu, (c) => (c >= '\u0900' && c <= '\u097f' && c !== '\u093c' ? c : ''))
+    .replace(/\p{Diacritic}/gu, '')
     .toLowerCase()
     .replace(/[łøæœßđðþıħ]/g, (c) => SPELLED[c])
     .replace(/['’ʻʼ`]/g, '')

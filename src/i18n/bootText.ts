@@ -27,7 +27,7 @@ import ar from './ar/boot.ts'
 import ru from './ru/boot.ts'
 import vi from './vi/boot.ts'
 import fa from './fa/boot.ts'
-import hi from './hi/boot.ts'
+import hu from './hu/boot.ts'
 
 export interface BootText {
   /** aria-label of the loading screen: "Loading Watched" */
@@ -58,5 +58,5 @@ export const BOOT_TEXT: Partial<Record<Locale, BootText>> = {
   ru,
   vi,
   fa,
-  hi,
+  hu,
 }

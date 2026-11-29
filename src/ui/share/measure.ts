@@ -2,7 +2,7 @@
  * The share card's headline measure in the app: fetched ahead of a press, never by a search that is not shared.
  *
  * Why: the card's size steps down until no word overflows its column, measured in the card's own faces
- * (api/_lib/cardMeasure.ts over cardWidths.gen.ts: per-font widths, Arabic and Devanagari forms, kerning; ~22 kB gzip).
+ * (api/_lib/cardMeasure.ts over cardWidths.gen.ts: per-font widths, Arabic's forms, kerning; ~22 kB gzip).
  * Imported with cardSpec it rode in a chunk every first search loads (35.8 kB gzip where it had been 10.6), and
  * only a share needs it. So the measure is its own chunk, handed to cardSpec when it arrives, and the share sheet opens once it is in
  * (ShareSheet.tsx's gate); the server card imports it up front (api/og.tsx).

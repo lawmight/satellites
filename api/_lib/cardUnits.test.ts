@@ -40,7 +40,7 @@ function transforms(node: unknown, out: string[] = []): string[] {
 const CAPITAL_UNIT = /\d[\s\u00a0\u202f]?(KM\/SN|KM\/S|KM|CM|M|КМ\/С|КМ|СМ|М)(?![\p{Script=Latin}\p{Script=Cyrillic}])/u
 
 describe('the Open Graph card’s units', () => {
-  const locales: Locale[] = ['en', 'tr', 'uk', 'de', 'fr', 'pl', 'ja', 'ar']
+  const locales: Locale[] = ['en', 'tr', 'uk', 'de', 'fr', 'pl', 'hu', 'ja', 'ar']
   it('keeps the chip’s, the scale bar’s and the readouts’ units lowercase, with or without the picture', () => {
     for (const locale of locales) {
       for (const image of [IMAGE, null]) {

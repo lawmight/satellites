@@ -11,11 +11,11 @@
  * Traditional Chinese.
  */
 
-export const LOCALES = ['en', 'es', 'fr', 'de', 'pt-BR', 'it', 'nl', 'pl', 'tr', 'id', 'uk', 'ja', 'ko', 'zh-Hans', 'zh-Hant', 'ar', 'ru', 'vi', 'fa', 'hi'] as const
+export const LOCALES = ['en', 'es', 'fr', 'de', 'pt-BR', 'it', 'nl', 'pl', 'tr', 'id', 'uk', 'ja', 'ko', 'zh-Hans', 'zh-Hant', 'ar', 'ru', 'vi', 'fa', 'hu'] as const
 export type Locale = (typeof LOCALES)[number]
 
 /** Writing systems the design tunes type for (html[data-script]: fonts, leading, tracking, label sizes). */
-export type Script = 'latin' | 'cyrillic' | 'cjk' | 'arabic' | 'devanagari'
+export type Script = 'latin' | 'cyrillic' | 'cjk' | 'arabic'
 
 /** CLDR cardinal plural categories (Intl.PluralRules), the keys a translation must supply for a count. */
 export type PluralCategory = 'zero' | 'one' | 'two' | 'few' | 'many' | 'other'
@@ -76,12 +76,13 @@ export const LOCALE_INFO: Record<Locale, LocaleInfo> = {
   'zh-Hans': L('zh-Hans', '简体中文', 'Chinese (Simplified)', 'cjk', ['other'], { sentenceGap: '' }),
   'zh-Hant': L('zh-Hant', '繁體中文', 'Chinese (Traditional)', 'cjk', ['other'], { sentenceGap: '' }),
   ar: L('ar', 'العربية', 'Arabic', 'arabic', ['zero', 'one', 'two', 'few', 'many', 'other'], { dir: 'rtl', intl: 'ar-u-nu-latn' }),
-  // Added 2026-11-21 (owner: 20 languages). Persian keeps Western digits as Arabic does (the mono face has no others);
-  // Hindi's Intl digits are Western by default.
+  // Added 2026-11-21 (owner: 20 languages). Persian keeps Western digits as Arabic does (the mono face has no others).
   ru: L('ru', 'Русский', 'Russian', 'cyrillic', ['one', 'few', 'many', 'other']),
   vi: L('vi', 'Tiếng Việt', 'Vietnamese', 'latin', ['other'], { hemispheres: 'BNĐT' }),
   fa: L('fa', 'فارسی', 'Persian', 'arabic', ['one', 'other'], { dir: 'rtl', intl: 'fa-u-nu-latn' }),
-  hi: L('hi', 'हिन्दी', 'Hindi', 'devanagari', ['one', 'other']),
+  // Added 2026-11-29 in Hindi's place (owner: Hindi is no longer a language of the app; a browser that asks for it
+  // reads English, as for any language we don't speak).
+  hu: L('hu', 'Magyar', 'Hungarian', 'latin', ['one', 'other']),
 }
 
 export const DEFAULT_LOCALE: Locale = 'en'

@@ -1,13 +1,13 @@
 /**
  * How scripts/build-exonyms.ts chooses the names in the generated display tables (src/i18n/<locale>/exonyms.gen.ts,
- * read by src/imagery/exonyms.ts): the name a German, Italian, Ukrainian, Russian, Vietnamese, Persian or Hindi map
- * gives a place that the data (GeoNames, and the geocoders asked in English) names in English: München, Mosca, Київ,
- * Москва, Hà Nội, تهران, नई दिल्ली.
+ * read by src/imagery/exonyms.ts): the name a German, Italian, Ukrainian, Russian, Vietnamese, Persian or Hungarian
+ * map gives a place that the data (GeoNames, and the geocoders asked in English) names in English: München, Mosca,
+ * Київ, Москва, Hà Nội, تهران, Bécs.
  *
  * Why these rules:
  *  - Every name ships in its language's table, a chunk of its own, and must earn its bytes (owner rule: costs nothing,
  *    stays fast). A Latin-script language writes only the names that differ from the English (München, not Berlin);
- *    Cyrillic, Persian and Hindi write every name, so their tables cover fewer places (RULES: the large towns
+ *    Cyrillic and Persian write every name, so their tables cover fewer places (RULES: the large towns
  *    everywhere, more at home, every first-level region at home), sized to stay under 20 kB compressed
  *    (src/imagery/exonymTables.test.ts: a table is a chunk of its own, fetched at idle after the landing, never on the
  *    first screen).
@@ -15,7 +15,7 @@
  *    and administrative forms beside the name itself (Ленинград, Питер, Киевом, استان کرمانشاه, Thành phố Nam Định). So
  *    pickName takes the preferred name, else the first plain one, else a short one; never a historic or colloquial one;
  *    only in the language's script; and never a form `penalty` marks while a plain one exists.
- *  - The data is not always right for a reader (Mumbai's first Hindi name is बम्बई, Delhi's Persian one is Old Delhi):
+ *  - The data is not always right for a reader (Delhi's Persian name is Old Delhi's, Kyiv's first German one is Kiew):
  *    OVERRIDES fixes a name by GeoNames id or first-level code, and is the only place a name is written by hand. A
  *    wrong name is fixed there, then the tables are generated again.
  *  - A name is the same place's in every language, so one town is one row in the usage stats: a table only displays,
@@ -36,7 +36,7 @@ export interface AltName {
 }
 
 /** The languages that get a generated table. */
-export const LANGS = ['de', 'it', 'uk', 'ru', 'vi', 'fa', 'hi'] as const
+export const LANGS = ['de', 'it', 'uk', 'ru', 'vi', 'fa', 'hu'] as const
 export type Lang = (typeof LANGS)[number]
 
 const LATIN_NAME = /^[\p{Script=Latin}\p{M}\p{N}][\p{Script=Latin}\p{M}\p{N} .,'’()/-]*$/u
@@ -46,7 +46,6 @@ const CYRILLIC_NAME = /^[\p{Script=Cyrillic}\p{M}\p{N}][\p{Script=Cyrillic}\p{M}
  * (ں ہ ے ٹ ڈ ڑ: GeoNames gives a few Afghan towns their Urdu or Pashto spelling).
  */
 const PERSIAN_NAME = /^(?![^]*[ںہےۓٹڈڑ])[\p{Script=Arabic}\p{M}][\p{Script=Arabic}\p{M}\u200c ()-]*$/u
-const DEVANAGARI_NAME = /^[\p{Script=Devanagari}\p{M}][\p{Script=Devanagari}\p{M}\u200c\u200d ()-]*$/u
 
 /** How a language's table is built. */
 export interface Rules {
@@ -60,11 +59,14 @@ export interface Rules {
   abroad: (t: TownFacts) => boolean
   /** And a town this large at home */
   homeMinPop: number
-  /** And a town this large in the neighbours its readers search most (Ukraine's towns in Russian) */
+  /**
+   * And a town this large in the neighbours its readers search most (Ukraine's towns in Russian): ISO codes, or a
+   * country's first-level region (RO.13: Cluj County, where Hungarian has a name for every town; not all of Romania)
+   */
   near?: { countries: readonly string[]; minPop: number }
   /**
    * First-level regions named: every one at home, and abroad the regions of the countries listed (or all), and any
-   * other that OVERRIDES names by its code (Crimea in Hindi)
+   * other that OVERRIDES names by its code (Crimea in Persian)
    */
   regionsAbroad: 'all' | readonly string[]
   /** How many of the best-known seas, oceans, gulfs and straits get their names (countryless) */
@@ -152,16 +154,16 @@ const SCRIPT_ABROAD = (t: TownFacts) =>
  * The thresholds per language, chosen by size (src/imagery/exonymTables.test.ts holds each table to its budget).
  *
  * A Latin table writes only the names that differ from the English (München, not Berlin), so it names every town of
- * 5,000 people at home, the neighbours' towns of 50,000 (Ukraine's too in German: Cherson, Winnyzja), the known towns
- * abroad (LATIN_ABROAD) and the regions of the countries its readers know, in a few kB. A table in another script
+ * 5,000 people at home, the neighbours' towns of 50,000 (Ukraine's too in German: Cherson, Winnyzja; in Hungarian
+ * those of 5,000, but only where its names are the ones in use: HUNGARIAN_NAMED), the known towns abroad
+ * (LATIN_ABROAD) and the regions of the countries its readers know, in a few kB. A table in another script
  * writes every name it has, at ~12 bytes compressed a name, so it names what its readers search: the capitals and the
  * large, widely known towns abroad (SCRIPT_ABROAD, ~400, and by id the ones the thresholds miss: Милан, کربلا), every
  * region at home and the regions of a few large countries (the US states, the UK's nations), the home countries'
  * towns down to a size that fits (Russia's, Belarus's, Kazakhstan's and Kyrgyzstan's of 100,000+; Ukraine's of
- * 10,000+, as docs/i18n/uk.md §4.3 asks; Iran's, Afghanistan's and Tajikistan's of 50,000+; India's of 100,000+) and
- * every regional seat there, Ukraine's towns of 100,000+ in Russian, the neighbours' large towns, the curated
- * landmarks GeoNames knows and the well-known seas. The native review (2026-11-22) set the regions abroad and the
- * towns added by id.
+ * 10,000+, as docs/i18n/uk.md §4.3 asks; Iran's, Afghanistan's and Tajikistan's of 50,000+) and every regional seat
+ * there, Ukraine's towns of 100,000+ in Russian, the neighbours' large towns, the curated landmarks GeoNames knows and
+ * the well-known seas. The native review (2026-11-22) set the regions abroad and the towns added by id.
  */
 /**
  * Vietnamese: a province's label (Tỉnh Thanh Hóa), a centrally governed city's (Thành phố Hải Phòng, and China's
@@ -199,6 +201,23 @@ const VIETNAMESE_FORMS: Rules['regionForms'] = ({ shown, english }) => {
     ]),
   ]
 }
+
+/**
+ * Hungarian: where its names for the towns next door are the ones in use today (docs/i18n/hu.md §8.4), as hu.wikipedia
+ * titles them and the Hungarian press there writes them: Slovakia, Transylvania with the Partium and the Banat
+ * (Romania's sixteen counties inside the Carpathians), Vojvodina, Transcarpathia, Burgenland, and Croatia between the
+ * Drava and the Sava, with Zagreb's and Karlovac's counties. Not the rest of those countries: beyond the Carpathians
+ * GeoNames lists the medieval names (Bodzavásár for Buzău, Szörényvár for Turnu Severin, Árpatarló for Ruma), which
+ * no reader expects; the few in use there are named by hand (Bukarest, Jászvásár, Belgrád, Fiume).
+ */
+const HUNGARIAN_NAMED = [
+  'SK',
+  ...['01', '02', '05', '06', '09', '12', '13', '15', '20', '21', '25', '27', '31', '32', '33', '36'].map((c) => `RO.${c}`),
+  'RS.VO',
+  'UA.25',
+  'AT.01',
+  ...['01', '02', '05', '06', '07', '09', '10', '11', '14', '16', '17', '18', '20', '21'].map((c) => `HR.${c}`),
+]
 
 export const RULES: Record<Lang, Rules> = {
   de: {
@@ -274,16 +293,31 @@ export const RULES: Record<Lang, Rules> = {
     // A province named like its capital: استان قم (Iran), ولایت هرات (Afghanistan); bare in a where line.
     regionLabel: ({ shown, cc }) => (cc === 'IR' ? `استان ${shown}` : cc === 'AF' ? `ولایت ${shown}` : undefined),
   },
-  hi: {
-    script: DEVANAGARI_NAME,
-    latin: false,
-    home: ['IN'],
-    abroad: SCRIPT_ABROAD,
-    homeMinPop: 100_000,
-    near: { countries: ['PK', 'NP', 'BD', 'LK'], minPop: 500_000 },
-    regionsAbroad: ['US', 'GB', 'CA', 'AU', 'NP', 'LK', 'PS'],
-    waters: 45,
-    include: ['1166993', '1169825', '1167528', '1282898', '6173331', '2643123'],
+  hu: {
+    script: LATIN_NAME,
+    latin: true,
+    home: ['HU'],
+    abroad: LATIN_ABROAD,
+    homeMinPop: 5_000,
+    near: { countries: HUNGARIAN_NAMED, minPop: 5_000 },
+    regionsAbroad: ['RO', 'SK', 'RS', 'UA', 'AT', 'HR', 'DE', 'IT', 'FR', 'ES', 'GB', 'US', 'PL', 'PS'],
+    waters: 50,
+    // Romanian, Serbian and Croatian villages share names across the country (Dumbrăveni is Erzsébetváros in Sibiu
+    // County and has no Hungarian name in Suceava's): a namesake without one leaves the name to neither.
+    ownNamesakes: ['RO', 'RS', 'HR', 'UA', 'AT'],
+    // Ukraine's cities and the towns its war's reporting names, which GeoNames names in Hungarian transcription
+    // (Zaporizzsja, Krivij Rih, Zsitomir, Bahmut, Kramatorszk): too few other languages name them for LATIN_ABROAD.
+    include: [
+      ...['687700', '703845', '689558', '702320', '686967', '692194', '707471', '709932', '702569', '713716'],
+      ...['700051', '691999', '702972', '713174', '688148', '709611', '706448', '707565', '704508', '707292'],
+      ...['712160', '692372', '704901', '693942', '707688', '6559559'],
+    ],
+    homeFeatures: 2_000,
+    // A county under the geocoders' other spellings of it: bare (Photon's and Open-Meteo's Pest) and "Pest County".
+    regionForms: ({ shown }) => {
+      const bare = shown.replace(/ vármegye$/, '')
+      return bare === shown ? [] : [bare, `${bare} County`]
+    },
   },
 }
 
@@ -297,14 +331,14 @@ const RESERVED = /[|;=:*~\n]/
 
 /**
  * Names never shown in any language, whatever GeoNames' flags say: the Soviet-era names it lists as current beside
- * the city's own (Свердловск for Екатеринбург, Днепропетровск for Дніпро), and Bombay in Hindi.
+ * the city's own (Свердловск for Екатеринбург, Днепропетровск for Дніпро).
  */
 const NEVER = new Set(
   [
     'Ленинград', 'Свердловск', 'Горький', 'Куйбышев', 'Калинин', 'Сталинград', 'Царицын', 'Днепропетровск', 'Дніпропетровськ',
     'Кировоград', 'Кіровоград', 'Артёмовск', 'Артемовск', 'Артемівськ', 'Ворошиловград', 'Жданов', 'Загорск', 'Орджоникидзе',
     'Фрунзе', 'Ленинабад', 'Ленинакан', 'Целиноград', 'Акмола', 'Гурьев', 'Петроград', 'Станислав', 'Станиславов',
-    'Станіслав', 'Кировабад', 'Молотов', 'Ворошилов', 'बम्बई', 'बॉम्बे', 'बंबई',
+    'Станіслав', 'Кировабад', 'Молотов', 'Ворошилов',
   ].map((n) => n.normalize('NFC')),
 )
 
@@ -426,31 +460,15 @@ const persianJoins = (s: string) =>
     .replace(/([بپتثجچحخسشصضطظعغفقکگلمنهی])آ/gu, '$1\u200cآ')
 
 /**
- * Hindi spelling as the Central Hindi Directorate writes it (hi.md §0): a nasal before a consonant of its own class is
- * the anusvara (इन्दौर → इंदौर, हिन्द → हिंद, ताशकन्द → ताशकंद), and क, ख, ग take no nukta (लद्दाख़ → लद्दाख); ज़ and
- * फ़ keep it.
- */
-const hindiForm = (s: string) =>
-  s
-    .replace(/\u200d/g, '')
-    .replace(/ङ्(?=[कखगघ])|ञ्(?=[चछजझ])|ण्(?=[टठडढ])|न्(?=[तथदध])|म्(?=[पफबभ])/gu, 'ं')
-    .normalize('NFD')
-    .replace(/([कखग])\u093c/gu, '$1')
-    .normalize('NFC')
-
-/**
  * A name as the language's table writes it: Unicode normalization, Persian letter forms and half-spaces, with no
- * direction marks and only the town's part of GeoNames' "City، Region" form (فیلادلفیا، پنسیلوانیا), Hindi without
- * joiners and in the Directorate's spelling, the Cyrillic apostrophe, no stress marks (GeoNames marks the stress on a
- * few names), a class word in lower case as Russian and Ukrainian write it (GeoNames writes «Свердловская Область»,
- * «Тихий Океан»), Italian's typographic apostrophe (Francoforte sull’Oder, it.md), and Vietnamese Đ where GeoNames
- * writes the Icelandic Ð (Ðà Lạt).
+ * direction marks and only the town's part of GeoNames' "City، Region" form (فیلادلفیا، پنسیلوانیا), the Cyrillic
+ * apostrophe, no stress marks (GeoNames marks the stress on a few names), a class word in lower case as Russian and
+ * Ukrainian write it (GeoNames writes «Свердловская Область», «Тихий Океан»), Italian's typographic apostrophe
+ * (Francoforte sull’Oder, it.md), and Vietnamese Đ where GeoNames writes the Icelandic Ð (Ðà Lạt).
  */
 export function cleanName(name: string, lang: Lang): string {
   const s = name.normalize('NFC').trim()
   if (lang === 'fa') return persianJoins(persianForm(s.replace(/[\u200e\u200f\u202a-\u202e]/g, '').split(/\s*[،٬]\s*/)[0]))
-  // GeoNames spells a few Hindi names with zero-width joiners that force half forms (Minsk): the plain spelling.
-  if (lang === 'hi') return hindiForm(s)
   if (lang === 'uk' || lang === 'ru')
     return ukApostrophe(s)
       .replace(/[\u0300\u0301]/g, '')
@@ -2253,235 +2271,697 @@ export const OVERRIDES: Record<Lang, Record<string, string>> = {
     'UA:*Republic of Crimea': 'کریمه',
   },
   /**
-   * Hindi: the modern official names where GeoNames' first Hindi name is the old one (मुंबई, not बम्बई; बेंगलुरु, not
-   * बंगलौर; प्रयागराज, not इलाहाबाद), the common spellings of Moscow and Paris, and the states and territories it has
-   * no Hindi name for, in the Central Hindi Directorate's spelling (anusvara: झारखंड, आंध्र प्रदेश).
+   * Hungarian (docs/i18n/hu.md §4.3, §8.2–8.4). GeoNames has a Hungarian name for about one place in three of those
+   * the table could name, and no flag tells a name in use from a medieval one, so the table was read whole against
+   * hu.wikipedia's article titles (2026-11-29) and what is written here is what that reading changed: the name
+   * Hungarian uses today, in Hungarian transcription for a name from another script (Harkiv, Csengtu, Dzsidda), and
+   * never an old name for a place Hungarian now calls by its own (Boroszló, Grác, Kisinyov, Drinápoly: search names
+   * in ALIASES).
+   *
+   * Home first: the counties by their official name since 2023, vármegye (hu.md §8.3; Csongrád-Csanád since 2020),
+   * Photon's three statistical regions, and the features the offline list shows under an English name.
    */
-  hi: {
-    1275339: 'मुंबई',
-    1277333: 'बेंगलुरु',
-    1278994: 'प्रयागराज',
-    1261731: 'नासिक',
-    524901: 'मॉस्को',
-    2988507: 'पेरिस',
-    'IN.21': 'ओडिशा',
-    'IN.14': 'लक्षद्वीप',
-    'IN.52': 'दादरा और नगर हवेली और दमन और दीव',
-    'IN.02': 'आंध्र प्रदेश',
-    'IN.38': 'झारखंड',
-    'IN.20': 'नागालैंड',
-    'IN.05': 'चंडीगढ़',
-    'IN.25': 'तमिलनाडु',
-    'IN.01': 'अंडमान और निकोबार द्वीपसमूह',
-    'GB:Stonehenge': 'स्टोनहेंज',
-    'US:Mount Rainier': 'माउंट रेनियर',
-    'PK:K2': 'के2',
-    'CL:Moai': 'मोआई',
-    'ES:Alhambra': 'अलहम्ब्रा',
-    /** Modern official names where GeoNames' Hindi one is the old (गुलबर्ग, मैंगलूर, बेलगाँव), and a few misspellings. */
-    'IN:Kalaburagi': 'कलबुर्गी',
-    'IN:Mangaluru': 'मंगलुरु',
-    'IN:Belagavi': 'बेलगावी',
-    'IN:Mysuru': 'मैसूरु',
-    'IN:Shivamogga': 'शिवमोग्गा',
-    'IN:Ballari': 'बल्लारी',
-    'IN:Korba': 'कोरबा',
-    'IN:Gondiā': 'गोंदिया',
-    'IN:Malda': 'मालदा',
-    'IN:Gangtok': 'गंगटोक',
-    'IN:Kozhikode': 'कोझिकोड',
-    'RU:Rostov-on-Don': 'रोस्तोव-ऑन-डॉन',
+  hu: {
+    'HU.01': 'Bács-Kiskun vármegye',
+    'HU.02': 'Baranya vármegye',
+    'HU.03': 'Békés vármegye',
+    'HU.04': 'Borsod-Abaúj-Zemplén vármegye',
+    'HU.06': 'Csongrád-Csanád vármegye',
+    'HU.08': 'Fejér vármegye',
+    'HU.09': 'Győr-Moson-Sopron vármegye',
+    'HU.10': 'Hajdú-Bihar vármegye',
+    'HU.11': 'Heves vármegye',
+    'HU.12': 'Komárom-Esztergom vármegye',
+    'HU.14': 'Nógrád vármegye',
+    'HU.16': 'Pest vármegye',
+    'HU.17': 'Somogy vármegye',
+    'HU.18': 'Szabolcs-Szatmár-Bereg vármegye',
+    'HU.20': 'Jász-Nagykun-Szolnok vármegye',
+    'HU.21': 'Tolna vármegye',
+    'HU.22': 'Vas vármegye',
+    'HU.23': 'Veszprém vármegye',
+    'HU.24': 'Zala vármegye',
+    'HU:*Great Plain and North': 'Alföld és Észak',
+    'HU:*Transdanubia': 'Dunántúl',
+    'HU:*Central Hungary': 'Közép-Magyarország',
+    'HU:Balaton Lake': 'Balaton',
+    'HU:Lake Balaton': 'Balaton',
+    'HU:Margaret Island': 'Margit-sziget',
+    'HU:Velence Lake': 'Velencei-tó',
+    'HU:Lake Velence': 'Velencei-tó',
+    'HU:Lake Tisza': 'Tisza-tó',
+    'HU:Lake Fehér': 'Fehér-tó',
+    'HU:Lake Garancsi': 'Garancsi-tó',
+    'HU:Budapest City Park': 'Városliget',
+    'HU:Buda Castle': 'Budavári Palota',
+    'HU:Hungarian Parliament Building': 'Országház',
+    "HU:Fisherman's Bastion": 'Halászbástya',
+    'HU:Elizabeth Lookout': 'Erzsébet-kilátó',
+    'HU:Liberty Bridge': 'Szabadság híd',
+    'HU:Elisabeth Bridge': 'Erzsébet híd',
+    'HU:Dohány Street Synagogue': 'Dohány utcai zsinagóga',
+    'HU:Hungarian National Gallery': 'Magyar Nemzeti Galéria',
+    'HU:Ethnographic Museum (Budapest)': 'Néprajzi Múzeum',
+    'HU:Holocaust Memorial Center': 'Holokauszt Emlékközpont',
+    'HU:House of Terror': 'Terror Háza',
+    'HU:Budapest Ghetto': 'Budapesti gettó',
+    'HU:Kekesteto TV Tower': 'Kékestetői tévétorony',
+    'HU:Crasna River': 'Kraszna',
+    'HU:Hévíz-Balaton Airport': 'Hévíz–Balaton repülőtér',
+    'HU:Fertőszentmiklós Airport': 'Fertőszentmiklósi repülőtér',
+    'HU:Pecs - Pogany Airport': 'Pécs-Pogány repülőtér',
+    'HU:Szeged Airport': 'Szegedi repülőtér',
+    'HU:Siófok-Kiliti Airport': 'Siófok-Kiliti repülőtér',
+    'HU:Kecskemét Air Base': 'Kecskeméti repülőbázis',
+    'HU:Szolnok Air Base': 'Szolnoki repülőbázis',
     /**
-     * Native review (2026-11-22). Bern (GeoNames' first Hindi name for it is the Atharvaveda), names Hindi readers and
-     * the Hindi press write otherwise than GeoNames' only form (त्रिपोली, मैड्रिड, नेपल्स; हवाई अड्डा, not
-     * विमानक्षेत्र, and an airport's name as its label gives it), misspellings, Intl's own spelling of Hong Kong and
-     * Macao, and the capitals, Indian cities and seas GeoNames has no Hindi name for.
+     * The neighbours' regions (§8.4: the where line names today's country and region). Romania's județe are megye,
+     * Transylvania's by their Hungarian names (GeoNames has Temes, Maros and Szatmár vármegye among them), the rest by
+     * their own; Slovakia's kraje are kerület (GeoNames: körzet), Croatia's županije megye, Ukraine's oblasts terület,
+     * with Transcarpathia as Hungarian calls it; Crimea one way under each of the geocoders' names for it (§8.3).
      */
-    2661552: 'बर्न',
-    2210247: 'त्रिपोली',
-    170063: 'अलेप्पो',
-    3117735: 'मैड्रिड',
-    3435910: 'ब्यूनस आयर्स',
-    3172394: 'नेपल्स',
-    325363: 'अदाना',
-    933773: 'गाबोरोने',
-    792680: 'बेलग्रेड',
-    2759794: 'एम्स्टर्डम',
-    276781: 'बेरूत',
-    1819729: 'हाँग काँग',
-    1821274: 'मकाऊ',
-    2314302: 'किंशासा',
-    2193733: 'ऑकलैंड',
-    2158177: 'मेलबर्न',
-    287286: 'मस्कट',
-    1735161: 'कुआलालंपुर',
-    ':Atlantic Ocean': 'अटलांटिक महासागर',
-    'SG:Changi Airport': 'चांगी हवाई अड्डा',
-    'GB:Heathrow Airport': 'हीथ्रो हवाई अड्डा',
-    'AE:Dubai International Airport': 'दुबई अंतरराष्ट्रीय हवाई अड्डा',
-    'CA:Pearson Airport': 'पियर्सन हवाई अड्डा',
-    'FR:Charles de Gaulle Airport': 'चार्ल्स डी गॉल हवाई अड्डा',
-    'IN:Puducherry': 'पुडुचेरी',
-    1268782: 'जालंधर',
-    1254361: 'तिरुनेलवेली',
-    1254348: 'तिरुप्पुर',
-    1261529: 'नेल्लोर',
-    1253573: 'वडोदरा',
-    1253993: 'ऊटी',
-    1252948: 'वारंगल',
-    1265859: 'कृष्णनगर',
-    1261931: 'नंदुरबार',
-    1262332: 'मुज़फ़्फ़रनगर',
-    1253184: 'विजयवाड़ा',
-    1264521: 'मदुरै',
-    1271175: 'गिरिडीह',
-    162183: 'अश्गाबात',
-    5391959: 'सैन फ़्रांसिस्को',
-    'US:Golden Gate Bridge': 'गोल्डन गेट ब्रिज',
-    2879139: 'लाइपज़िग',
-    1821306: 'नोम पेन्ह',
-    611717: 'त्बिलिसी',
-    3583361: 'सैन साल्वाडोर',
-    1835329: 'देगू',
-    4699066: 'ह्यूस्टन',
-    2413876: 'बंजुल',
-    2950159: 'बर्लिन',
-    360630: 'काहिरा',
-    4140963: 'वॉशिंगटन',
-    3530597: 'मैक्सिको सिटी',
-    98182: 'बगदाद',
-    756135: 'वारसॉ',
-    6094817: 'ओटावा',
-    1566083: 'हो ची मिन्ह सिटी',
-    1853909: 'ओसाका',
-    3173435: 'मिलान',
-    3871336: 'सैंटियागो',
-    1526273: 'अस्ताना',
-    2538475: 'रबात',
-    344979: 'अदीस अबाबा',
-    264371: 'एथेंस',
-    3067696: 'प्राग',
-    2618425: 'कोपेनहेगन',
-    2964574: 'डबलिन',
-    2800866: 'ब्रसेल्स',
-    290030: 'दोहा',
-    285787: 'कुवैत सिटी',
-    290340: 'मनामा',
-    71137: 'सना',
-    1258847: 'राजकोट',
-    1270396: 'हावड़ा',
-    1256436: 'सोलापुर',
-    1268295: 'कल्याण',
-    1269920: 'हुबली',
-    1262801: 'मुरादाबाद',
-    1266285: 'कोल्हापुर',
-    1278718: 'अमरावती',
-    1257806: 'सहारनपुर',
-    1271439: 'गया',
-    1260107: 'पटियाला',
-    1269006: 'झाँसी',
-    1276300: 'भागलपुर',
-    1271715: 'गांधीनगर',
-    1260476: 'पानीपत',
-    1267708: 'करनाल',
-    1275362: 'बोकारो',
-    1272175: 'दुर्गापुर',
-    1254187: 'त्रिशूर',
-    1278094: 'अयोध्या',
-    6619347: 'नवी मुंबई',
-    1256259: 'सिलवासा',
-    1179400: 'फ़ैसलाबाद',
-    ':Arabian Sea': 'अरब सागर',
-    ':Bay of Bengal': 'बंगाल की खाड़ी',
-    ':Mediterranean Sea': 'भूमध्य सागर',
-    ':Red Sea': 'लाल सागर',
-    ':Persian Gulf': 'फ़ारस की खाड़ी',
-    ':South China Sea': 'दक्षिण चीन सागर',
-    'VN:South China Sea': 'दक्षिण चीन सागर',
-    ':Arctic Ocean': 'आर्कटिक महासागर',
-    'NP:Mount Everest': 'माउंट एवरेस्ट',
-    'IN.22': 'पुडुचेरी',
+    'RO.01': 'Fehér megye',
+    'RO.02': 'Arad megye',
+    'RO.05': 'Bihar megye',
+    'RO.06': 'Beszterce-Naszód megye',
+    'RO.09': 'Brassó megye',
+    'RO.10': 'Bukarest',
+    'RO.12': 'Krassó-Szörény megye',
+    'RO.13': 'Kolozs megye',
+    'RO.15': 'Kovászna megye',
+    'RO.20': 'Hargita megye',
+    'RO.21': 'Hunyad megye',
+    'RO.25': 'Máramaros megye',
+    'RO.27': 'Maros megye',
+    'RO.31': 'Szilágy megye',
+    'RO.32': 'Szatmár megye',
+    'RO.33': 'Szeben megye',
+    'RO.36': 'Temes megye',
+    'RO.38': 'Vaslui megye',
+    'SK.01': 'Besztercebányai kerület',
+    'SK.02': 'Pozsonyi kerület',
+    'SK.03': 'Kassai kerület',
+    'SK.04': 'Nyitrai kerület',
+    'SK.05': 'Eperjesi kerület',
+    'SK.06': 'Trencséni kerület',
+    'SK.07': 'Nagyszombati kerület',
+    'SK.08': 'Zsolnai kerület',
+    'RS.VO': 'Vajdaság',
+    'RS.SE': 'Közép-Szerbia',
+    'AT.09': 'Bécs',
+    'HR.01': 'Belovár-Bilogora megye',
+    'HR.02': 'Bród-Szávamente megye',
+    'HR.03': 'Dubrovnik-Neretva megye',
+    'HR.04': 'Isztria megye',
+    'HR.05': 'Károlyváros megye',
+    'HR.06': 'Kapronca-Kőrös megye',
+    'HR.07': 'Krapina-Zagorje megye',
+    'HR.08': 'Lika-Zengg megye',
+    'HR.09': 'Muraköz megye',
+    'HR.10': 'Eszék-Baranya megye',
+    'HR.11': 'Pozsega-Szlavónia megye',
+    'HR.12': 'Tengermellék-Hegyvidék megye',
+    'HR.13': 'Šibenik-Knin megye',
+    'HR.14': 'Sziszek-Monoszló megye',
+    'HR.15': 'Split-Dalmácia megye',
+    'HR.16': 'Varasd megye',
+    'HR.17': 'Verőce-Drávamente megye',
+    'HR.18': 'Vukovár-Szerém megye',
+    'HR.19': 'Zadar megye',
+    'HR.20': 'Zágráb megye',
+    'HR.21': 'Zágráb',
+    'UA.11': 'Krím',
+    'UA:*Autonomous Republic of Crimea': 'Krím',
+    'UA:*Republic of Crimea': 'Krím',
+    'UA.12': 'Kijev',
+    'UA.13': 'Kijevi terület',
+    'UA.20': 'Szevasztopol',
+    'UA.25': 'Kárpátalja',
+    'UA.27': 'Zsitomiri terület',
+    'UA:*Zaporizhia Oblast': 'Zaporizzsjai terület',
     /**
-     * Second pass over the native review (2026-11-22): Manchester as the Hindi press spells it, Gurgaon's landmark row
-     * as the city is now named, Aurangabad as its English label still has it (its renaming, like Port Blair's, is the
-     * owner's to decide), Washington, D.C. as hi.md's chip writes it, and the regions of Canada, Australia, the UK and
-     * Nepal GeoNames has no Hindi name for.
+     * Their towns. Where GeoNames' first name is a variant or a neighbour's (Pancsal for Pancsova, Ótura for Vágújhely,
+     * Kiskelecsény for Újtölgyes), an accent it does not write as a name of its own (Déva, Poprád, Vukovár), or the
+     * name hu.wikipedia titles the town by where GeoNames has none; the Slovak Komárno is Komárom (Révkomárom finds
+     * it); the well-known small ones the thresholds miss (Tusnádfürdő, Torockó, Lendva, Felsőpulya). A name villages
+     * of the country share is left alone (Lupeni is Lupény and Farkaslaka, Bălan Balánbánya and Almásbalázsháza),
+     * but for three towns whose namesakes are hamlets (Beregszász, Kovászna, Bród).
      */
-    'GB:Manchester': 'मैनचेस्टर',
-    'IN:Gurgaon': 'गुरुग्राम',
-    'IN:Aurangabad': 'औरंगाबाद',
-    'US:Washington, D.C.': 'वॉशिंगटन डी.सी.',
-    'CA.04': 'न्यू ब्रंसविक',
-    'CA.05': 'न्यूफ़ाउंडलैंड और लैब्राडोर',
-    'CA.07': 'नोवा स्कोटिया',
-    'CA.09': 'प्रिंस एडवर्ड आइलैंड',
-    'CA.10': 'क्यूबेक',
-    'CA.11': 'सस्केचेवान',
-    'CA.12': 'युकॉन',
-    'CA.13': 'नॉर्थवेस्ट टेरिटरीज़',
-    'CA.14': 'नुनावुत',
-    'AU.04': 'क्वींसलैंड',
-    'AU.05': 'दक्षिण ऑस्ट्रेलिया',
-    'GB.WLS': 'वेल्स',
-    'NP.1': 'कोशी प्रदेश',
-    'NP.2': 'मधेश प्रदेश',
-    'NP.3': 'बागमती प्रदेश',
-    'NP.4': 'गंडकी प्रदेश',
-    'NP.5': 'लुंबिनी प्रदेश',
-    'NP.6': 'कर्णाली प्रदेश',
-    'NP.7': 'सुदूरपश्चिम प्रदेश',
+    712423: 'Beregszász',
+    680430: 'Kovászna',
+    3190586: 'Bród',
+    3059435: 'Komárom',
+    3059436: 'Komárom',
+    3058477: 'Vágújhely',
+    3058496: 'Újtölgyes',
+    724156: 'Mezőlaborc',
+    3056889: 'Senkőc',
+    723846: 'Poprád',
+    3060219: 'Galánta',
+    3059564: 'Károlyfalu',
+    3058117: 'Pozsonypüspöki',
+    3056708: 'Vereknye',
+    3056523: 'Garamszentkereszt',
+    3057630: 'Szakolca',
+    3057757: 'Somorja',
+    3058611: 'Miava',
+    3061107: 'Cseklész',
+    3057480: 'Ótura',
+    3056816: 'Nagymegyer',
+    3057108: 'Trsztena',
+    723246: 'Nagysáros',
+    3057831: 'Csölle',
+    725017: 'Hernádcsány',
+    3060224: 'Bős',
+    3056853: 'Nagyfödémes',
+    3060267: 'Udvard',
+    664750: 'Maroshévíz',
+    672922: 'Majszin',
+    665497: 'Tatrang',
+    665104: 'Mezőtelegd',
+    678361: 'Barcaföldvár',
+    667059: 'Marosszentkirály',
+    668548: 'Rozávlya',
+    665606: 'Nagytalmács',
+    679310: 'Ditró',
+    679452: 'Déva',
+    683974: 'Brád',
+    671681: 'Orsova',
+    668997: 'Szászrégen',
+    667526: 'Szászsebes',
+    670969: 'Petrilla',
+    671757: 'Szászváros',
+    684612: 'Balázsfalva',
+    674541: 'Marosludas',
+    662699: 'Felsővisó',
+    681502: 'Nagydisznód',
+    672365: 'Avasfelsőfalu',
+    668552: 'Pécska',
+    683030: 'Pusztakalán',
+    671603: 'Nándorhegy',
+    675223: 'Zsombolya',
+    667437: 'Szinérváralja',
+    672497: 'Naszód',
+    686507: 'Élesd',
+    664163: 'Hobicaurikány',
+    675727: 'Radnót',
+    675585: 'Bodzaforduló',
+    669058: 'Temesrékas',
+    662161: 'Zalatna',
+    667029: 'Oláhszentgyörgy',
+    682009: 'Kisjenő',
+    666821: 'Világos',
+    677581: 'Gátalja',
+    667243: 'Madéfalva',
+    679456: 'Detta',
+    673440: 'Nyárádszereda',
+    680901: 'Kiskapus',
+    665318: 'Tövis',
+    670794: 'Pankota',
+    676351: 'Halmi',
+    667966: 'Nagysármás',
+    666475: 'Nagysomkút',
+    672123: 'Szilágynagyfalu',
+    665469: 'Tasnád',
+    685782: 'Tusnádfürdő',
+    684143: 'Borszék',
+    668900: 'Torockó',
+    682442: 'Szilágycseh',
+    667032: 'Erdőszentgyörgy',
+    787237: 'Pancsova',
+    3187297: 'Verbász',
+    789168: 'Kevevára',
+    785544: 'Tárcsó',
+    791672: 'Csúrog',
+    790015: '',
+    3191429: '',
+    3190342: 'Zombor',
+    3190103: 'Szávaszentdemeter',
+    3204674: 'Palánka',
+    3204672: 'Topolya',
+    787615: 'Újpazova',
+    3198513: 'Káty',
+    792794: 'Fehértemplom',
+    3190101: 'Karlóca',
+    3202318: 'Cservenka',
+    784068: 'Zsablya',
+    789178: 'Antalfalva',
+    3204665: 'Petrőc',
+    791589: 'Torontálvásárhely',
+    787610: 'Törökbecse',
+    3190169: 'Szenttamás',
+    3196973: 'Kúla',
+    3194209: 'Hódság',
+    3195707: 'Kishegyes',
+    783887: 'Bégaszentgyörgy',
+    787621: 'Magyarcsernye',
+    695859: 'Rahó',
+    712699: 'Bedőháza',
+    709505: 'Alsóapsa',
+    695099: 'Úrmező',
+    693001: 'Középapsa',
+    688749: 'Tiszaújlak',
+    3187047: 'Vukovár',
+    3202184: 'Daruvár',
+    3202186: 'Dárda',
+    2769242: '',
+    2777216: 'Németújvár',
+    2769812: 'Felsőpulya',
+    2766939: 'Ruszt',
+    2775089: 'Gyanafalva',
+    2767815: 'Rohonc',
+    2768071: 'Doborján',
+    2779430: 'Fraknó',
+    3196681: 'Lendva',
+    3194648: 'Muraszombat',
     /**
-     * Third review (2026-11-22). The US states as the curated chips spell them (एरिज़ोना, नेवादा, यूटा, ओरेगन, कैनसस;
-     * GeoNames has the candra-e and old word-for-word forms: टॅक्सस, नया मेक्सिको) and New York's as a state on its own
-     * row; Rio, Wuhan and Tel Aviv as the Hindi press writes them (the chip writes रियो डी जनेरियो); Leh and Kavaratti,
-     * missing though GeoNames names them; Venice and Cape Town as the chips write them; the nukta on ज़ and फ़ (hi.md
-     * §0); and the world's best-known landmarks.
+     * Beyond those regions, the neighbours' towns Hungarian has a name in use for (Jászvásár, Konstanca and Bákó;
+     * Zimony, Szendrő and Szabács; Bécsújhely), and no other: GeoNames' Galac, Brajla, Bodzavásár, Szörényvár or
+     * Grác are search names at most (hu.wikipedia titles Galați and Graz so), and the Adriatic's towns stay as the
+     * data and today's travellers name them (Rijeka, Zadar, Pula, Opatija: Fiume, Zára, Póla and Abbázia find them).
      */
-    'US.TX': 'टेक्सास',
-    'US.NM': 'न्यू मैक्सिको',
-    'US.NH': 'न्यू हैम्पशायर',
-    'US.AZ': 'एरिज़ोना',
-    'US.NV': 'नेवादा',
-    'US.UT': 'यूटा',
-    'US.OR': 'ओरेगन',
-    'US.KS': 'कैनसस',
-    'US.CO': 'कोलोराडो',
-    'US.ND': 'नॉर्थ डकोटा',
-    'US.SD': 'साउथ डकोटा',
-    'US.NC': 'नॉर्थ कैरोलिना',
-    'US.SC': 'साउथ कैरोलिना',
-    'US:#New York': 'न्यूयॉर्क राज्य',
-    3451190: 'रियो डी जनेरियो',
-    1791247: 'वुहान',
-    293397: 'तेल अवीव',
-    1264976: 'लेह',
-    1267390: 'कवरत्ती',
-    3164603: 'वेनिस',
-    3369157: 'केप टाउन',
-    'AU.03': 'नॉर्दर्न टेरिटरी',
-    'IN:Muzaffarpur': 'मुज़फ़्फ़रपुर',
-    'IN:Faridabad': 'फ़रीदाबाद',
-    'IN:Najafgarh': 'नजफ़गढ़',
-    'IN:Hazāribāgh': 'हज़ारीबाग',
-    'FR:Eiffel Tower': 'एफ़िल टॉवर',
-    'US:Statue of Liberty': 'स्टैच्यू ऑफ़ लिबर्टी',
-    'AE:Burj Khalifa': 'बुर्ज खलीफ़ा',
-    'CN:Great Wall of China': 'चीन की महान दीवार',
-    'RU:Kremlin': 'क्रेमलिन',
-    'SA:Mecca': 'मक्का',
-    'AU:Great Barrier Reef': 'ग्रेट बैरियर रीफ़',
+    675810: 'Jászvásár',
+    680963: 'Konstanca',
+    685948: 'Bákó',
+    677697: '',
+    683902: '',
+    683123: '',
+    783920: 'Zimony',
+    785756: 'Szendrő',
+    3191376: 'Szabács',
+    3191648: '',
+    2761353: 'Bécsújhely',
+    2778067: '',
     /**
-     * Pre-ship review (2026-11-22). The time-lapse's war zones as hi.md §8 names them, in §0's spelling (no nukta on
-     * ग): the Gaza Strip and Gaza (GeoNames' ग़ज़ा is BBC Hindi's, a search name below), the West Bank (GeoNames'
-     * पश्चिमी तट too), and Crimea by the geocoders' three names for it (Photon's "Republic of Crimea" most often),
-     * with no qualifier; Ukraine and Lebanon are countries, which the browser names.
+     * Ukraine in Hungarian transcription, as hu.wikipedia and the Hungarian press write it (Harkiv, Mikolajiv,
+     * Zaporizzsja): the large cities GeoNames has no Hungarian name for, and the towns the war's reporting names.
+     * Kyiv is Kijev (§8.4: the Geographical Names Committee's form; Kijiv is a search name), Chornobyl the town
+     * Csernobil (the curated place is the plant).
      */
-    'PS.GZ': 'गाज़ा पट्टी',
-    'PS.WE': 'वेस्ट बैंक',
-    281133: 'गाज़ा',
-    'UA.11': 'क्रीमिया',
-    'UA:*Autonomous Republic of Crimea': 'क्रीमिया',
-    'UA:*Republic of Crimea': 'क्रीमिया',
+    'UA:Kiev': 'Kijev',
+    710403: 'Csernobil',
+    706483: 'Harkiv',
+    700569: 'Mikolajiv',
+    'UA:Mykolaiv': 'Mikolajiv',
+    'UA:Zaporizhzhia': 'Zaporizzsja',
+    'UA:Zaporizhia': 'Zaporizzsja',
+    706369: 'Hmelnickij',
+    705812: 'Kropivnickij',
+    712165: 'Bila Cerkva',
+    711390: 'Brovari',
+    706950: 'Kamjanec-Pogyilszkij',
+    688105: 'Jevpatorija',
+    712451: 'Bergyanszk',
+    690688: 'Umany',
+    688533: 'Jalta',
+    698625: 'Olekszandrija',
+    692975: 'Kagyijivka',
+    712441: 'Bergyicsiv',
+    707308: 'Izmajil',
+    709161: 'Feodoszija',
+    705104: 'Kosztyantinyivka',
+    699942: 'Nyizsin',
+    693457: 'Szmila',
+    707099: 'Kalus',
+    710554: 'Septickij',
+    711660: 'Boriszpil',
+    705392: 'Kolomija',
+    704422: 'Pokrovszk',
+    699553: 'Zvjahel',
+    696108: 'Priluki',
+    713259: 'Antracit',
+    693468: 'Szlovjanszk',
+    711350: 'Bucsa',
+    708251: 'Hosztomel',
+    703656: 'Kupjanszk',
+    690823: 'Vuhledar',
+    710915: 'Csasziv Jar',
+    709354: 'Toreck',
+    699839: 'Nova Kahovka',
+    707244: 'Kahovka',
+    704204: 'Liman',
+    706757: 'Szoledar',
+    689304: 'Vovcsanszk',
+    713749: 'Ohtirka',
+    707898: 'Huljajpole',
+    698770: 'Ocsakiv',
+    708878: 'Henyicseszk',
+    693709: 'Szkadovszk',
+    699753: 'Novhorod-Sziverszkij',
+    704670: 'Kocjubinszke',
+    'UA:Pripyat': 'Pripjaty',
+    'UA:Crimea': 'Krím',
+    'UA:Kerch Strait': 'Kercsi-szoros',
+    'UA:Crimean Bridge': 'Krími híd',
+    'UA:Snake Island': 'Kígyó-sziget',
+    'UA:Babi Yar': 'Babij Jar',
+    /**
+     * Russia likewise (Kazany, Voronyezs, Krasznodar: GeoNames has Kazán and nothing). Of its regions only the two
+     * capitals' are named: eighty-five oblasts would be a tenth of the table.
+     */
+    551487: 'Kazany',
+    1502026: 'Krasznojarszk',
+    472045: 'Voronyezs',
+    472757: 'Volgográd',
+    482283: 'Toljatti',
+    532096: 'Mahacskala',
+    538560: 'Kurszk',
+    519336: 'Velikij Novgorod',
+    542420: 'Krasznodar',
+    491422: 'Szocsi',
+    500096: 'Rjazany',
+    571476: 'Brjanszk',
+    581049: 'Arhangelszk',
+    2013159: 'Jakutszk',
+    473249: 'Vlagyikavkaz',
+    487846: 'Sztavropol',
+    518255: 'Novorosszijszk',
+    'RU.48': 'Moszkva',
+    'RU.47': 'Moszkvai terület',
+    'RU.66': 'Szentpétervár',
+    'RU.42': 'Leningrádi terület',
+    'RU:Kremlin': 'Kreml',
+    'RU:Lake Baikal': 'Bajkál-tó',
+    'RU:Siberia': 'Szibéria',
+    /**
+     * The world's towns Hungarian has a name for and GeoNames none, or a wrong one: Velence, Mexikóváros, Újdelhi,
+     * Szingapúr; an accent that is the whole difference (Várna, Ammán, Gíza, Gáza); Baku and Asgabat (GeoNames gives
+     * their Azeri and Turkmen spellings), Granada (its Grenada is the island), and the names it has that are another
+     * place's, a district's or another century's (Edessza for Şanlıurfa, Antiochia, Bein Berak, Dzsalalabad for
+     * Manas). Gaza's towns as Hungarian reporting writes them (§8.2).
+     */
+    3164603: 'Velence',
+    3530597: 'Mexikóváros',
+    3598132: 'Guatemalaváros',
+    3703443: 'Panamaváros',
+    285787: 'Kuvaitváros',
+    6691831: 'Vatikán',
+    1880252: 'Szingapúr',
+    1261481: 'Újdelhi',
+    1253405: 'Váránaszi',
+    1283240: 'Katmandu',
+    71137: 'Szanaa',
+    415189: 'Áden',
+    1221874: 'Dusanbe',
+    1216265: 'Szamarkand',
+    1518980: 'Simkent',
+    6611854: 'Nepjida',
+    104515: 'Mekka',
+    'SA:Mecca': 'Mekka',
+    99532: 'Baszra',
+    94824: 'Kerbela',
+    124665: 'Meshed',
+    113646: 'Tebriz',
+    1856057: 'Nagoja',
+    1862415: 'Hirosima',
+    1856177: 'Nagaszaki',
+    'JP:Shizuoka': 'Sizuoka',
+    'JP:Fukushima': 'Fukusima',
+    1838524: 'Puszan',
+    1835329: 'Tegu',
+    1835235: 'Tedzson',
+    1835553: 'Szuvon',
+    1833747: 'Ulszan',
+    1673820: 'Kaohsziung',
+    1668399: 'Tajcsung',
+    734077: 'Szaloniki',
+    2803138: 'Antwerpen',
+    'BE:Ghent': 'Gent',
+    'DE:Constance': 'Konstanz',
+    2542997: 'Marrákes',
+    2548885: 'Fez',
+    2530335: 'Tanger',
+    2473449: 'Kairuán',
+    88319: 'Bengázi',
+    359792: 'Asszuán',
+    361055: 'Iszmáilija',
+    360995: 'Gíza',
+    250774: 'Akaba',
+    250441: 'Ammán',
+    170063: 'Aleppó',
+    290340: 'Manáma',
+    726050: 'Várna',
+    2411585: 'Gibraltár',
+    586523: 'Gandzsa',
+    587084: '',
+    162183: 'Asgabat',
+    2517117: '',
+    618426: '',
+    4407066: '',
+    1176734: '',
+    295514: '',
+    293397: 'Tel-Aviv',
+    298333: '',
+    323779: '',
+    747712: '',
+    738927: '',
+    'KG:Manas': '',
+    'PH:Magugpo Poblacion': '',
+    1701966: '',
+    1729085: '',
+    7670941: '',
+    'UA:Moshchena': '',
+    281133: 'Gáza',
+    282239: 'Rámalláh',
+    281124: 'Hán Júnisz',
+    281102: 'Rafah',
+    281129: 'Dzsabálija',
+    281141: 'Dajr el-Balah',
+    281145: 'Beit Lahia',
+    /**
+     * China and India: the Hungarian form only for the places a reader meets in Hungarian news (Peking, Sanghaj,
+     * Kanton, Vuhan, Csengtu, Sencsen, Csungking, Tiencsin, Nanking, Hszian, Hangcsou, Lhásza, Kasgar, Ürümcsi, with
+     * Tibet, Hszincsiang and Belső-Mongólia; Újdelhi, Kalkutta, Csennai, Dzsaipur, Ahmadábád, Amritszár, Szrinagar,
+     * Váránaszi). GeoNames has the same transcription for mid-size cities few would know by it (Tungkuan, Cunji,
+     * Sicsiacsuang; Kojambuttúr, Tiruccsirápalli), which stay as the data names them.
+     */
+    1790630: 'Hszian',
+    1799962: 'Nanking',
+    'CN.13': 'Hszincsiang',
+    'CN.14': 'Tibet',
+    'CN.20': 'Belső-Mongólia',
+    'CN.22': 'Peking',
+    'CN.23': 'Sanghaj',
+    'CN.28': 'Tiencsin',
+    'CN.33': 'Csungking',
+    1812545: '',
+    1808722: '',
+    2034937: '',
+    1805753: '',
+    1797929: '',
+    1886760: '',
+    1784658: '',
+    1795270: '',
+    2038180: '',
+    1793511: '',
+    1790645: '',
+    1790923: '',
+    1804430: '',
+    1810821: '',
+    1795940: '',
+    1815456: '',
+    1815577: '',
+    1809078: '',
+    2038432: '',
+    1791388: '',
+    1788852: '',
+    1800163: '',
+    1783621: '',
+    2036502: '',
+    2037355: '',
+    1801792: '',
+    1790587: '',
+    1805518: '',
+    1790353: '',
+    1273865: '',
+    7626690: '',
+    1261731: '',
+    1264521: '',
+    1269300: '',
+    1263214: '',
+    1253184: '',
+    1258526: '',
+    1269633: '',
+    1268865: '',
+    1258980: '',
+    1254388: '',
+    1268782: '',
+    1269317: '',
+    1265873: '',
+    1253914: '',
+    1278946: '',
+    1254649: '',
+    1268159: '',
+    /**
+     * Regions abroad GeoNames has no Hungarian name for, or not hu.wikipedia's: Germany's, Italy's, Spain's and
+     * France's, Poland's vajdaság in one case (Nagy-lengyelországi, as Kis-lengyelországi); the Gaza Strip and the
+     * West Bank (§8.2: Gázai övezet, Ciszjordánia; Israel's "Judea and Samaria Area" takes the West Bank's name,
+     * geocode.ts westBank).
+     */
+    'DE.15': 'Türingia',
+    'IT.02': 'Basilicata',
+    'IT.09': 'Lombardia',
+    'IT.10': 'Marche',
+    'IT.13': 'Puglia',
+    'IT.14': 'Szardínia',
+    'IT.19': 'Valle d’Aosta',
+    'ES.07': 'Baleár-szigetek',
+    'ES.52': 'Aragónia',
+    'ES.56': 'Katalónia',
+    'ES.59': 'Baszkföld',
+    'FR.28': 'Normandia',
+    'FR.52': '',
+    'FR.75': 'Új-Aquitania',
+    'FR.76': 'Okcitánia',
+    'FR.94': 'Korzika',
+    'PL.73': 'Kujávia-pomerániai vajdaság',
+    'PL.78': 'Mazóviai vajdaság',
+    'PL.79': 'Opolei vajdaság',
+    'PL.81': 'Podlasiei vajdaság',
+    'PL.82': 'Pomerániai vajdaság',
+    'PL.83': 'Sziléziai vajdaság',
+    'PL.84': 'Szentkereszt vajdaság',
+    'PL.85': 'Varmia-mazúriai vajdaság',
+    'PL.86': 'Nagy-lengyelországi vajdaság',
+    'PL.87': 'Nyugat-pomerániai vajdaság',
+    'PS.GZ': 'Gázai övezet',
+    'PS.WE': 'Ciszjordánia',
+    'AU:*Northern Territory': 'Északi terület',
+    /**
+     * Seas, and the mountains and lakes a where line or a search names: GeoNames has a Hungarian name for one sea in
+     * three. Written by Hungarian orthography (AkH. 12): a hyphen before the common noun (Csendes-óceán, Bodeni-tó),
+     * none where the noun only explains (Fertő tó). The Persian Gulf under either of the data's names (§8.3).
+     */
+    ':Pacific Ocean': 'Csendes-óceán',
+    ':Indian Ocean': 'Indiai-óceán',
+    ':Arctic Ocean': 'Jeges-tenger',
+    ':Southern Ocean': 'Déli-óceán',
+    ':Caspian Sea': 'Kaszpi-tenger',
+    ':Red Sea': 'Vörös-tenger',
+    ':Persian Gulf': 'Perzsa-öböl',
+    ':Arabian Gulf': 'Perzsa-öböl',
+    ':Arabian Sea': 'Arab-tenger',
+    ':South China Sea': 'Dél-kínai-tenger',
+    ':East China Sea': 'Kelet-kínai-tenger',
+    ':Yellow Sea': 'Sárga-tenger',
+    ':Sea of Japan': 'Japán-tenger',
+    ':Baltic Sea': 'Balti-tenger',
+    ':North Sea': 'Északi-tenger',
+    ':English Channel': 'La Manche',
+    ':Aegean Sea': 'Égei-tenger',
+    ':Sea of Azov': 'Azovi-tenger',
+    ':Bering Sea': 'Bering-tenger',
+    ':White Sea': 'Fehér-tenger',
+    ':Barents Sea': 'Barents-tenger',
+    ':Gulf of Aden': 'Ádeni-öböl',
+    ':Gulf of Oman': 'Ománi-öböl',
+    ':Gulf of Thailand': 'Thai-öböl',
+    ':Gulf of Tonkin': 'Tonkini-öböl',
+    ':Andaman Sea': 'Andamán-tenger',
+    ':Strait of Gibraltar': 'Gibraltári-szoros',
+    ':Ionian Sea': 'Jón-tenger',
+    ':Bay of Biscay': 'Vizcayai-öböl',
+    ':Gulf of Finland': 'Finn-öböl',
+    ':Kara Sea': 'Kara-tenger',
+    ':Laptev Sea': 'Laptyev-tenger',
+    ':Gulf of Bothnia': 'Botteni-öböl',
+    ':Coral Sea': 'Korall-tenger',
+    ':Tasman Sea': 'Tasman-tenger',
+    ':Irish Sea': 'Ír-tenger',
+    ':Gulf of Aqaba': 'Akabai-öböl',
+    ':Wadden Sea': 'Watt-tenger',
+    'NL:Wadden Sea': 'Watt-tenger',
+    ':Alps': 'Alpok',
+    ':Pyrenees': 'Pireneusok',
+    ':Carpathian Mountains': 'Kárpátok',
+    ':Himalayas': 'Himalája',
+    ':Iberian Peninsula': 'Ibériai-félsziget',
+    'ES:Iberian Peninsula': 'Ibériai-félsziget',
+    'AT:Lake Neusiedl': 'Fertő tó',
+    'SK:High Tatras': 'Magas-Tátra',
+    'SK:Tatra Mountains': 'Tátra',
+    'SK:Bratislava Castle': 'Pozsonyi vár',
+    'SK:Spiš Castle': 'Szepesi vár',
+    'SK:Orava Castle': 'Árvai vár',
+    'RO:Danube Delta': 'Duna-delta',
+    'RO:Lake Saint Ana': 'Szent Anna-tó',
+    'RO:Lacul Roşu': 'Gyilkos-tó',
+    'RO:Făgăraș Mountains': 'Fogarasi-havasok',
+    'RO:Southern Carpathians': 'Déli-Kárpátok',
+    'RS:Iron Gate of the Danube': 'Vaskapu',
+    'HR:Plitvice Lakes National Park': 'Plitvicei-tavak Nemzeti Park',
+    'SI:Lake Bled': 'Bledi-tó',
+    'SI:Lake Bohinj': 'Bohinji-tó',
+    'SI:Julian Alps': 'Júliai-Alpok',
+    'DE:Lake Constance': 'Bodeni-tó',
+    'DE:Black Forest': 'Fekete-erdő',
+    'DE:Cologne Cathedral': 'Kölni dóm',
+    'CH:Lake Geneva': 'Genfi-tó',
+    'CH:Lake Leman': 'Genfi-tó',
+    'IT:Lake Garda': 'Garda-tó',
+    'IT:Lake Como': 'Comói-tó',
+    'IT:Dolomites': 'Dolomitok',
+    'IT:Vesuvius': 'Vezúv',
+    'GR:Crete': 'Kréta',
+    'GR:Cyclades': 'Kükládok',
+    'TZ:Lake Victoria': 'Viktória-tó',
+    /**
+     * The curated landmarks (scripts/landmarks.ts) as Hungarian names them, and the parts of their where lines.
+     * A bridge, a square or a building stands apart from its name (Golden Gate híd, Brandenburgi kapu); a label never
+     * starts with an article (Szahara szeme).
+     */
+    'FR:Eiffel Tower': 'Eiffel-torony',
+    'FR:Palace of Versailles': 'Versailles-i kastély',
+    'FR:Charles de Gaulle Airport': 'Charles de Gaulle repülőtér',
+    'US:Golden Gate Bridge': 'Golden Gate híd',
+    'US:Mount Rushmore': 'Rushmore-hegy',
+    'US:Hollywood Sign': 'Hollywood felirat',
+    'US:Death Valley': 'Halál-völgy',
+    'US:Yosemite Valley': 'Yosemite-völgy',
+    'US:JFK Airport': 'JFK repülőtér',
+    "US:O'Hare Airport": 'O’Hare repülőtér',
+    'US:Hartsfield–Jackson Airport': 'Hartsfield–Jackson repülőtér',
+    'GB:Heathrow Airport': 'Heathrow repülőtér',
+    'SG:Changi Airport': 'Changi repülőtér',
+    'CA:Pearson Airport': 'Pearson repülőtér',
+    'AE:Burj Khalifa': 'Burdzs Kalifa',
+    'CN:Great Wall of China': 'Kínai nagy fal',
+    'CN:Forbidden City': 'Tiltott Város',
+    'BR:Christ the Redeemer': 'Megváltó Krisztus szobra',
+    'BR:Amazon River': 'Amazonas',
+    'GR:Acropolis': 'Akropolisz',
+    'IT:Leaning Tower of Pisa': 'Pisai ferde torony',
+    'DE:Brandenburg Gate': 'Brandenburgi kapu',
+    'DE:Neuschwanstein Castle': 'Neuschwansteini kastély',
+    'MY:Petronas Towers': 'Petronas-ikertorony',
+    'EG:Great Sphinx of Giza': 'Gízai szfinx',
+    'EG:Valley of the Kings': 'Királyok völgye',
+    'EG:Abu Simbel': 'Abu Szimbel',
+    'EG:Lake Nasser': 'Nasszer-tó',
+    'IL:Western Wall': 'Siratófal',
+    'KZ:Baikonur Cosmodrome': 'Bajkonuri űrrepülőtér',
+    'GF:Guiana Space Centre': 'Guyana Űrközpont',
+    'CU:Guantanamo Bay': 'Guantánamói-öböl',
+    'JP:Fukushima Daiichi': 'Fukusima Daiicsi',
+    'MH:Bikini Atoll': 'Bikini-atoll',
+    'OM:Strait of Hormuz': 'Hormuzi-szoros',
+    'TZ:Mount Kilimanjaro': 'Kilimandzsáró',
+    'PH:Mount Pinatubo': 'Pinatubo',
+    'MR:Eye of the Sahara': 'Szahara szeme',
+    'MR:Sahara': 'Szahara',
+    'AU:Great Barrier Reef': 'Nagy-korallzátony',
+    'VN:Ha Long Bay': 'Ha Long-öböl',
+    'EC:Galápagos Islands': 'Galápagos-szigetek',
+    'AR:Iguazu Falls': 'Iguazú-vízesés',
+    'VE:Angel Falls': 'Angel-vízesés',
+    'TR:Cappadocia': 'Kappadókia',
+    'CL:Easter Island': 'Húsvét-sziget',
+    'ID:Sunda Strait': 'Szunda-szoros',
+    'PA:Gatun Locks': 'Gatún-zsilipek',
+    'PF:Society Islands': 'Társaság-szigetek',
+    'NA:Namib Desert': 'Namib-sivatag',
+    'IO:Chagos Archipelago': 'Chagos-szigetek',
+    'AQ:Ross Island': 'Ross-sziget',
   },
 }
 
@@ -2552,31 +3032,58 @@ export const ALIASES: Record<Lang, Record<string, readonly string[]>> = {
     1526384: ['آلماآتی'],
     'TJ:Bokhtar': ['بختر', 'بختار'],
   },
-  hi: {
-    1275339: ['बम्बई', 'बंबई'],
-    1277333: ['बंगलौर', 'बैंगलोर', 'बेंगलूरु', 'बंगलुरु', 'बेंगलुरू'],
-    1279228: ['अहमदनगर'],
-    1269939: ['होशंगाबाद'],
-    1278149: ['छत्रपति संभाजीनगर', 'संभाजीनगर'],
-    1259385: ['श्री विजयपुरम'],
-    1278994: ['इलाहाबाद'],
-    1261481: ['नयी दिल्ली'],
-    1275004: ['कलकत्ता'],
-    1253405: ['बनारस', 'काशी'],
-    1270642: ['गुड़गांव', 'गुड़गाँव'],
-    1264527: ['मद्रास'],
-    1259229: ['पूना'],
-    1253573: ['बड़ौदा'],
-    1254163: ['त्रिवेंद्रम'],
-    1273874: ['कोचीन'],
-    1262321: ['मैसूर'],
-    1263780: ['मंगलौर'],
-    1276533: ['बेलगाम'],
-    1270752: ['गुलबर्गा'],
-    2988507: ['पैरिस'],
-    // Gaza as BBC Hindi writes it, and the West Bank as GeoNames does (hi.md §8 shows गाज़ा, वेस्ट बैंक).
-    281133: ['ग़ज़ा'],
-    'PS:*Gaza Strip': ['ग़ज़ा पट्टी'],
-    'PS:*West Bank': ['पश्चिमी तट'],
+  /**
+   * Hungarian: Kijiv for Kijev (hu.md §8.4), the old names readers still type for a place now shown by its own
+   * (Boroszló, Lemberg, Grác, Kisinyov, Konstantinápoly, Nándorfehérvár, Rodostó, Edessza; Fiume, Zára and Galac for
+   * Rijeka, Zadar and Galați), Révkomárom for the Slovak Komárom, the Soviet-era and Russian-based names
+   * of Ukraine's cities, Ferihegy for the airport, and megye for each of Hungary's counties.
+   */
+  hu: {
+    703448: ['Kijiv'],
+    706483: ['Harkov'],
+    709930: ['Dnyipropetrovszk', 'Dnyepropetrovszk'],
+    700569: ['Nyikolajev'],
+    687700: ['Zaporozsje'],
+    691999: ['Szjevjerodoneck'],
+    702550: ['Lemberg'],
+    3081368: ['Boroszló'],
+    2778067: ['Grác'],
+    618426: ['Kisinyov'],
+    1298824: ['Rangun'],
+    745044: ['Konstantinápoly', 'Sztambul'],
+    747712: ['Drinápoly'],
+    738927: ['Rodostó'],
+    792680: ['Nándorfehérvár'],
+    498817: ['Leningrád', 'Pétervár'],
+    3059435: ['Révkomárom', 'Észak-Komárom'],
+    3186952: ['Zára'],
+    3192224: ['Póla'],
+    3194099: ['Abbázia'],
+    3201047: ['Raguza'],
+    3191648: ['Fiume'],
+    3191429: ['Árpatarló'],
+    298333: ['Edessza'],
+    323779: ['Antiochia'],
+    677697: ['Galac'],
+    683123: ['Bodzavásár'],
+    665850: ['Szucsáva'],
+    678817: ['Szörényvár'],
+    670889: ['Karácsonkő'],
+    667268: ['Szeben'],
+    667873: ['Szatmár'],
+    665004: ['Vásárhely'],
+    'HU:Budapest Ferenc Liszt International Airport': ['Ferihegy', 'Liszt Ferenc repülőtér'],
+    // The counties as they were called until 2023, and still are in speech: Pest megye finds Pest vármegye.
+    ...Object.fromEntries(
+      [
+        ...['Bács-Kiskun', 'Baranya', 'Bekes County', 'Borsod-Abaúj-Zemplén', 'Fejér', 'Győr-Moson-Sopron', 'Hajdú-Bihar'],
+        ...['Heves County', 'Komárom-Esztergom', 'Nógrád', 'Pest County', 'Somogy County', 'Szabolcs-Szatmár-Bereg'],
+        ...['Jász-Nagykun-Szolnok', 'Tolna County', 'Vas County', 'Veszprém', 'Zala County'],
+      ].map((county) => [`HU:*${county}`, [`${county.replace(/ County$/, '').replace('Bekes', 'Békés')} megye`]]),
+    ),
+    'HU:*Csongrád': ['Csongrád-Csanád megye', 'Csongrád megye'],
+    'IL:Western Wall': ['Nyugati fal'],
+    ':Arctic Ocean': ['Északi-Jeges-tenger'],
+    ':Bay of Biscay': ['Biscayai-öböl'],
   },
 }

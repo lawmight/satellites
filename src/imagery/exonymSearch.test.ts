@@ -11,13 +11,13 @@ import itExonyms from '@/i18n/it/exonyms'
 import ukExonyms from '@/i18n/uk/exonyms'
 import ruExonyms from '@/i18n/ru/exonyms'
 import faExonyms from '@/i18n/fa/exonyms'
-import hiExonyms from '@/i18n/hi/exonyms'
+import huExonyms from '@/i18n/hu/exonyms'
 import deNames from '@/i18n/de/exonyms.gen'
 import itNames from '@/i18n/it/exonyms.gen'
 import ukNames from '@/i18n/uk/exonyms.gen'
 import ruNames from '@/i18n/ru/exonyms.gen'
 import faNames from '@/i18n/fa/exonyms.gen'
-import hiNames from '@/i18n/hi/exonyms.gen'
+import huNames from '@/i18n/hu/exonyms.gen'
 import { exonymSearch, typedKey } from './exonymSearch'
 import type { Place } from '@/types'
 import { displayLabel, displaySublabel, reversePlace, searchPlaces } from './geocode'
@@ -50,7 +50,7 @@ function serveFiles() {
 }
 
 /** Each language's own countries, as its namespace gives them (a name at home leads the same name abroad). */
-const HOME = { de: deExonyms, it: itExonyms, uk: ukExonyms, ru: ruExonyms, vi: viExonyms, fa: faExonyms, hi: hiExonyms }
+const HOME = { de: deExonyms, it: itExonyms, uk: ukExonyms, ru: ruExonyms, vi: viExonyms, fa: faExonyms, hu: huExonyms }
 
 const as = async (locale: keyof typeof HOME, names?: string) => {
   const { home, umlauts } = HOME[locale]
@@ -62,25 +62,19 @@ describe('typedKey', () => {
   it('folds a name as it is typed in each script', () => {
     expect(typedKey('Hà Nội')).toBe(typedKey('ha noi'))
     expect(typedKey('Đà Nẵng')).toBe('da nang')
+    expect([typedKey('Győr'), typedKey('Bécs'), typedKey('Újvidék')]).toEqual(['gyor', 'becs', 'ujvidek']) // ő, é, Ú, í
     expect(typedKey('Москва')).toBe(typedKey('МОСКВА'))
     expect(typedKey('Кам’янське')).toBe(typedKey("Кам'янське"))
     expect(typedKey('كرج')).toBe(typedKey('کرج')) // Arabic kaf, Persian kaf
     expect(typedKey('يزد')).toBe(typedKey('یزد'))
     expect(typedKey('می\u200cشود')).toBe(typedKey('میشود')) // the zero-width non-joiner
-    expect(typedKey('ग़ाज़ियाबाद')).toBe(typedKey('गाजियाबाद')) // the nukta
-    expect(typedKey('मुंबई')).not.toBe(typedKey('मंबई')) // vowel signs kept
-    // As keyboards type them: Persian without its madda or hamza, Ukrainian on a Russian layout or with a Latin i,
-    // Hindi with a half nasal or chandrabindu for the anusvara, and ॉ for ा.
+    // As keyboards type them: Persian without its madda or hamza, Ukrainian on a Russian layout or with a Latin i.
     expect(typedKey('اسلام اباد')).toBe(typedKey('اسلام آباد'))
     expect(typedKey('اذربایجان')).toBe(typedKey('آذربایجان'))
     expect(typedKey('قایم شهر')).toBe(typedKey('قائم شهر'))
     expect(typedKey('харкив')).toBe(typedKey('Харків'))
     expect(typedKey('Кривий Рiг')).toBe(typedKey('Кривий Ріг'))
     expect(typedKey('Белгород')).toBe(typedKey('Бєлгород'))
-    expect(typedKey('मुम्बई')).toBe(typedKey('मुंबई'))
-    expect(typedKey('चण्डीगढ़')).toBe(typedKey('चंडीगढ़'))
-    expect(typedKey('रांची')).toBe(typedKey('राँची'))
-    expect(typedKey('मास्को')).toBe(typedKey('मॉस्को'))
     expect(typedKey('Hanoi')).toBe('hanoi') // Latin stays Latin
   })
 })
@@ -183,7 +177,7 @@ describe('searching in the visitor’s own names (real data)', () => {
     expect(files.network().length).toBeGreaterThan(0)
   })
 
-  it('in Ukrainian, Persian and Hindi too, with the place shown in that language', async () => {
+  it('in Ukrainian and Persian too, with the place shown in that language', async () => {
     serveFiles()
     await as('uk', ukNames)
     expect(displayLabel((await searchPlaces('Харків'))[0])).toBe('Харків')
@@ -192,10 +186,6 @@ describe('searching in the visitor’s own names (real data)', () => {
     expect(tehran).toMatchObject({ label: 'Tehran', countryCode: 'ir' })
     expect(displayLabel(tehran)).toBe('تهران')
     expect((await searchPlaces('كرج'))[0]).toMatchObject({ label: 'Karaj' }) // typed with the Arabic kaf
-    await as('hi', hiNames)
-    const delhi = (await searchPlaces('नई दिल्ली'))[0]
-    expect(delhi).toMatchObject({ label: 'New Delhi', countryCode: 'in' })
-    expect(displayLabel(delhi)).toBe('नई दिल्ली')
   })
 
   it('reads a Latin query’s own files while the names download, and shows nothing before they are in', async () => {
@@ -294,9 +284,6 @@ describe('searching in the visitor’s own names (real data)', () => {
     await as('fa', faNames)
     expect(displayLabel(await first('اسلام اباد'))).toBe('اسلام\u200cآباد') // typed without its madda
     expect(await first('قدس')).toMatchObject({ label: 'Jerusalem' }) // not Shahr-e Qods, شهر قدس
-    await as('hi', hiNames)
-    expect(await first('मुम्बई')).toMatchObject({ label: 'Mumbai' })
-    expect(displayLabel(await first('बर्न'))).toBe('बर्न')
     expect(files.network()).toEqual([])
   })
 
@@ -329,8 +316,51 @@ describe('searching in the visitor’s own names (real data)', () => {
     expect(paracels.slice(0, 4).some((p) => p.lat === 16.5 && p.lon === 112)).toBe(true)
     await as('fa', faNames)
     for (const [q, name] of [['غزه', 'غزه'], ['تخت جمشید', 'تخت جمشید'], ['آلماتی', 'آلماتی'], ['کیش', 'کیش']]) expect([q, await shown(q)]).toEqual([q, name])
-    await as('hi', hiNames)
-    for (const [q, name] of [['टेक्सास', 'टेक्सास'], ['वुहान', 'वुहान'], ['लेह', 'लेह'], ['एफ़िल टॉवर', 'एफ़िल टॉवर']]) expect([q, await shown(q)]).toEqual([q, name])
+    expect(files.network()).toEqual([])
+  })
+
+  it('in Hungarian: its names next door with today’s country, typed with or without accents (hu.md §8.4)', async () => {
+    const files = serveFiles()
+    const first = async (q: string) => (await searchPlaces(q))[0]
+    const read = (p: Place) => `${displayLabel(p)} · ${displaySublabel(p) ?? ''}`
+    await as('hu', huNames)
+    // A neighbour's town by its Hungarian name, under today's region and country.
+    for (const q of ['Kolozsvár', 'Kolozsvar', 'kolozsvár']) expect([q, read(await first(q))]).toEqual([q, 'Kolozsvár · Kolozs megye, Románia'])
+    expect(read(await first('Csíkszereda'))).toBe('Csíkszereda · Hargita megye, Románia')
+    expect(read(await first('Dunaszerdahely'))).toBe('Dunaszerdahely · Nagyszombati kerület, Szlovákia')
+    expect(read(await first('Pozsony'))).toBe('Pozsony · Szlovákia') // the list files the capital under no region
+    expect(read(await first('Beregszász'))).toBe('Beregszász · Kárpátalja, Ukrajna')
+    expect(read(await first('Kismarton'))).toBe('Kismarton · Burgenland, Ausztria')
+    expect(read(await first('Eszék'))).toBe('Eszék · Horvátország')
+    expect(read(await first('Ungvár'))).toBe('Ungvár · Kárpátalja, Ukrajna')
+    expect(read(await first('Szabadka'))).toBe('Szabadka · Vajdaság, Szerbia')
+    // With or without accents: a name of the table, and a town at home the table has no entry for.
+    for (const q of ['Bécs', 'Becs']) expect([q, (await first(q)).label, displayLabel(await first(q))]).toEqual([q, 'Vienna', 'Bécs'])
+    for (const q of ['Győr', 'Gyor']) expect([q, read(await first(q))]).toEqual([q, 'Győr · Magyarország'])
+    for (const q of ['Hévíz', 'Heviz']) expect([q, read(await first(q))]).toEqual([q, 'Hévíz · Zala vármegye, Magyarország'])
+    for (const [q, label] of [['Párizs', 'Paris'], ['Parizs', 'Paris'], ['Fekete-tenger', 'Black Sea'], ['Balaton', 'Balaton Lake']])
+      expect([q, (await first(q)).label]).toEqual([q, label])
+    // A name at home and abroad: the town on Lake Velence first, then Venice by the same name.
+    expect((await searchPlaces('Velence')).slice(0, 2).map((p) => [p.label, p.countryCode, displayLabel(p)])).toEqual([
+      ['Velence', 'hu', 'Velence'],
+      ['Venice', 'it', 'Velence'],
+    ])
+    // Search names find the place and are never shown: Kijiv and the data's Kyiv for Kijev, an old name for Wrocław.
+    for (const q of ['Kijiv', 'Kyiv', 'Kijev']) expect([q, (await first(q)).label, displayLabel(await first(q))]).toEqual([q, 'Kyiv', 'Kijev'])
+    const wroclaw = await first('Boroszló')
+    expect([wroclaw.label, displayLabel(wroclaw)]).toEqual(['Wrocław', 'Wrocław'])
+    expect(displayLabel(await first('Fiume'))).toBe('Rijeka')
+    // A county by its official name, and by megye, its name until 2023 (search only).
+    for (const q of ['Pest vármegye', 'Pest megye', 'pest megye']) expect([q, read(await first(q))]).toEqual([q, 'Pest vármegye · Magyarország'])
+    // The name both towns go by finds the one at home first; the Slovak one by its everyday name too.
+    expect(await first('Komárom')).toMatchObject({ label: 'Komárom', countryCode: 'hu' })
+    expect(read(await first('Révkomárom'))).toBe('Komárom · Nyitrai kerület, Szlovákia')
+    // The United States is USA in a where line (hu.md §8.3), and found by it.
+    expect(read(await first('Central Park'))).toBe('Central Park · New York, USA')
+    setBundleForTests('hu', { exonyms: { ...huExonyms, names: huNames, load: undefined } })
+    await ensureExonyms()
+    expect(await first('USA')).toMatchObject({ label: 'United States', countryCode: 'us' })
+    expect(await first('Fehéroroszország')).toMatchObject({ label: 'Belarus', countryCode: 'by' })
     expect(files.network()).toEqual([])
   })
 
@@ -438,8 +468,8 @@ describe('searching in the visitor’s own names (real data)', () => {
       ['ru', ruNames, ['Палестина', 'Палестинские территории']],
       ['uk', ukNames, ['Палестина']],
       ['fa', faNames, ['فلسطین']],
-      ['hi', hiNames, ['फ़िलिस्तीन', 'फिलिस्तीन']],
       ['it', itNames, ['Palestina']],
+      ['hu', huNames, ['Palesztina', 'Palesztin Autonómia']],
       ['de', deNames, ['Palästina', 'Palästinensische Autonomiegebiete']],
     ]
     for (const [lang, names, qs] of asks) {

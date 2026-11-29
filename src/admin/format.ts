@@ -149,9 +149,19 @@ export const LEG_NAMES: readonly [key: string, name: string][] = [
 
 export const DEVICE_NAMES: Record<string, string> = { desktop: 'Desktop', phone: 'Phone', tablet: 'Tablet' }
 
-/** A tab's language (0027) by its English name: 'pt-BR' → 'Portuguese'; an unknown code as it is. */
+/**
+ * Languages the app used to speak, by code: the stored days still count their tabs (nothing is deleted), so the page
+ * names them and says they are over. Hindi was one from 2026-11-21 until Hungarian took its place on 2026-11-29 (0032).
+ */
+export const RETIRED_LANGUAGES: Readonly<Record<string, string>> = { hi: 'Hindi' }
+
+/**
+ * A tab's language (0027) by its English name: 'pt-BR' → 'Portuguese'; one the app no longer speaks as 'Hindi
+ * (retired)'; an unknown code as it is.
+ */
 export function languageName(code: string): string {
-  return isLocale(code) ? LOCALE_INFO[code].english : code
+  if (isLocale(code)) return LOCALE_INFO[code].english
+  return RETIRED_LANGUAGES[code] ? `${RETIRED_LANGUAGES[code]} (retired)` : code
 }
 
 let languages: Intl.DisplayNames | null | undefined

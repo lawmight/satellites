@@ -3,7 +3,7 @@
  * satori to Google Fonts for a subset (two requests, up to 4 s each) before the card renders, and the app's canvas draws
  * it in a system face; French's narrow no-break space did both (cardSpec.ts cardSpaces). Every language's card is drawn
  * here, and every card once more for a Vietnamese and a Russian place (Hà Nội's ộ, Королёв's ё: the brand faces lack
- * both, the Vietnamese and Cyrillic cuts have them). Chinese, Japanese, Korean, Arabic and Hindi cards need Noto subsets
+ * both, the Vietnamese and Cyrillic cuts have them). Chinese, Japanese, Korean and Arabic cards need Noto subsets
  * by design (fallbackFonts.ts) and are not checked here; a Persian link, like an Arabic one, unfurls with the English card (api/og.tsx
  * cardLocale), which is.
  *
@@ -21,7 +21,7 @@ import { cardSvg } from './ogRender.js'
 
 afterEach(() => vi.unstubAllGlobals())
 
-const LOCALES: Locale[] = ['en', 'es', 'fr', 'de', 'pt-BR', 'it', 'nl', 'pl', 'tr', 'id', 'uk', 'ru', 'vi']
+const LOCALES: Locale[] = ['en', 'es', 'fr', 'de', 'pt-BR', 'it', 'nl', 'pl', 'tr', 'id', 'uk', 'ru', 'vi', 'hu']
 const T = Date.UTC(2026, 10, 1, 16, 21)
 const pass = (verdict: CardInput['verdict'], extra: Partial<CardInput> = {}): CardInput => ({
   verdict,

@@ -25,16 +25,14 @@ import uk from '@/i18n/uk/exonyms.gen'
 import ru from '@/i18n/ru/exonyms.gen'
 import vi from '@/i18n/vi/exonyms.gen'
 import fa from '@/i18n/fa/exonyms.gen'
-import hi from '@/i18n/hi/exonyms.gen'
+import hu from '@/i18n/hu/exonyms.gen'
 import deNs from '@/i18n/de/exonyms'
 import itNs from '@/i18n/it/exonyms'
 import ukNs from '@/i18n/uk/exonyms'
 import ruNs from '@/i18n/ru/exonyms'
 import viNs from '@/i18n/vi/exonyms'
 import faNs from '@/i18n/fa/exonyms'
-import hiNs from '@/i18n/hi/exonyms'
-import hiPass from '@/i18n/hi/pass'
-import { plain } from '../../api/_lib/i18n/parts'
+import huNs from '@/i18n/hu/exonyms'
 import { parseExonyms } from './exonyms'
 import { placeKey } from './placeKey'
 
@@ -63,8 +61,7 @@ describe('choosing a name', () => {
     expect(displayName([alt("Кам'янське")], 'uk')).toBe('Кам’янське') // the apostrophe the faces draw
     expect(displayName([alt('Свердловская Область')], 'ru', { region: true })).toBe('Свердловская область')
     expect(displayName([alt('Свердловск'), alt('Екатеринбург')], 'ru')).toBe('Екатеринбург') // never the Soviet name
-    expect(displayName([alt('बम्बई'), alt('मुंबई')], 'hi')).toBe('मुंबई')
-    expect(displayName([alt('Paris')], 'hi')).toBeUndefined()
+    expect(displayName([alt('Paris')], 'ru')).toBeUndefined() // not its script
   })
 
   it('writes Persian letters, prefers a plain spelling and the town over its province', () => {
@@ -137,6 +134,23 @@ describe('choosing a name', () => {
     expect(forms({ shown: 'Đắk Lắk', english: ['Dak Lak'] })).toContain('Dak Lak Province')
   })
 
+  it('names Hungarian’s neighbours by region, its counties under the geocoders’ spellings, and never an old name', () => {
+    // Transylvania's counties, not Romania: beyond the Carpathians GeoNames lists medieval names (hu.md §8.4).
+    const near = RULES.hu.near!.countries
+    expect([near.includes('RO.13'), near.includes('SK'), near.includes('RS.VO'), near.includes('RO'), near.includes('RS')]).toEqual([true, true, true, false, false])
+    expect(RULES.hu.regionForms!({ shown: 'Pest vármegye', english: ['Pest County'] })).toEqual(['Pest', 'Pest County'])
+    expect(RULES.hu.regionForms!({ shown: 'Budapest', english: ['Budapest'] })).toEqual([])
+    expect(displayName([alt('Boroszló', 'H'), alt('Wrocław', 'P')], 'hu', { cc: 'PL' })).toBe('Wrocław')
+    expect(displayName([alt('Bécs')], 'hu', { cc: 'AT' })).toBe('Bécs')
+    expect(latinWorthWriting('Vienna', 'Bécs', false)).toBe(true)
+    expect(latinWorthWriting('Deva', 'Déva', false)).toBe(false) // an accent alone is written only by hand (OVERRIDES)
+    // A namesake with no Hungarian name leaves the name to neither (Rules.ownNamesakes: Dumbrăveni in two counties).
+    const t: DisplayTable = new Map()
+    addDisplay(t, { english: ['Dumbrăveni'], cc: 'RO', region: false, pop: 8_000 }, 'Erzsébetváros')
+    addNamesake(t, { english: ['Dumbrăveni'], cc: 'RO', region: false, pop: 8_000 }, undefined, { ownNames: RULES.hu.ownNamesakes!.includes('RO') })
+    expect(serializeDisplay(t, true)).toBe('')
+  })
+
   it('cleans each language’s forms (native review, 2026-11-22)', () => {
     // Persian: the town of GeoNames' "City، Region", no direction marks, half-spaces where the parts join.
     expect(cleanName('فیلادلفیا، پنسیلوانیا', 'fa')).toBe('فیلادلفیا')
@@ -148,11 +162,6 @@ describe('choosing a name', () => {
     expect(cleanName('خانآباد', 'fa')).toBe('خان\u200cآباد')
     expect(cleanName('فرودگاه بین المللی بندرعباس', 'fa')).toBe('فرودگاه بین\u200cالمللی بندرعباس')
     expect(displayName([alt('پاروں')], 'fa')).toBeUndefined() // an Urdu letter
-    // Hindi: the anusvara for a nasal before its own class, no nukta on क ख ग (ज़ and फ़ keep theirs).
-    expect(cleanName('इन्दौर', 'hi')).toBe('इंदौर')
-    expect(cleanName('लद्दाख़', 'hi')).toBe('लद्दाख')
-    expect(cleanName('ज़्यूरिख़', 'hi')).toBe('ज़्यूरिख')
-    expect(cleanName('दिल्ली', 'hi')).toBe('दिल्ली')
     // Cyrillic class words in lower case, and no qualifier; Italian's apostrophe; Vietnamese Đ.
     expect(cleanName('Тихий Океан', 'ru')).toBe('Тихий океан')
     expect(cleanName('Ла-Манш (пролив)', 'ru')).toBe('Ла-Манш')
@@ -219,8 +228,8 @@ describe('building a table', () => {
 })
 
 /** The committed tables, compressed as a browser fetches them (gzip). */
-const TABLES = { de, it: it_, uk, ru, vi, fa, hi }
-const NAMESPACES = { de: deNs, it: itNs, uk: ukNs, ru: ruNs, vi: viNs, fa: faNs, hi: hiNs }
+const TABLES = { de, it: it_, uk, ru, vi, fa, hu }
+const NAMESPACES = { de: deNs, it: itNs, uk: ukNs, ru: ruNs, vi: viNs, fa: faNs, hu: huNs }
 const gzip = async (s: string) => (await new Response(new Blob([s]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer()).byteLength
 
 describe('the generated tables', () => {
@@ -269,7 +278,7 @@ describe('the generated tables', () => {
     ])
     // Never a Soviet-era, colonial or colloquial name on screen (Sài Gòn is a search name only).
     const shown = new Set(Object.values(TABLES).flatMap((src) => [...parseExonyms(src).towns.values(), ...parseExonyms(src).regions.values()]))
-    for (const never of ['Ленинград', 'Свердловск', 'Днепропетровск', 'Дніпропетровськ', 'Кіровоград', 'बम्बई', 'बंगलौर', 'Sài Gòn']) expect(shown).not.toContain(never)
+    for (const never of ['Ленинград', 'Свердловск', 'Днепропетровск', 'Дніпропетровськ', 'Кіровоград', 'Sài Gòn']) expect(shown).not.toContain(never)
     expect([name(vi, 'VN', 'hanoi'), name(vi, 'VN', 'ho chi minh city'), name(vi, 'VN', 'da nang'), name(vi, '', 'south china sea')]).toEqual([
       'Hà Nội',
       'Thành phố Hồ Chí Minh',
@@ -279,13 +288,50 @@ describe('the generated tables', () => {
     expect(vi).toContain('~Ho Chi Minh City=Sài Gòn') // a search name, never shown
     expect([name(fa, 'IR', 'tehran'), name(fa, 'IR', 'isfahan'), name(fa, 'RU', 'moscow'), name(fa, '', 'persian gulf')]).toEqual(['تهران', 'اصفهان', 'مسکو', 'خلیج فارس'])
     expect(fa).not.toMatch(/[يك]/) // Persian letters, not Arabic ones
-    expect([name(hi, 'IN', 'new delhi'), name(hi, 'IN', 'mumbai'), name(hi, 'IN', 'kolkata'), name(hi, 'IN', 'bengaluru'), name(hi, 'IN', 'uttar pradesh', true)]).toEqual([
-      'नई दिल्ली',
-      'मुंबई',
-      'कोलकाता',
-      'बेंगलुरु',
-      'उत्तर प्रदेश',
+    // Hungarian (hu.md §8.3, §8.4): its own names next door, Kijev, the seas, and Hungary's counties as vármegye.
+    expect([name(hu, 'AT', 'vienna'), name(hu, 'RO', 'cluj napoca'), name(hu, 'SK', 'bratislava'), name(hu, 'RS', 'subotica'), name(hu, 'UA', 'uzhhorod')]).toEqual([
+      'Bécs',
+      'Kolozsvár',
+      'Pozsony',
+      'Szabadka',
+      'Ungvár',
     ])
+    expect([name(hu, 'UA', 'kyiv'), name(hu, 'UA', 'kharkiv'), name(hu, 'FR', 'paris'), name(hu, 'IT', 'venice'), name(hu, 'IN', 'new delhi'), name(hu, 'CN', 'beijing')]).toEqual([
+      'Kijev',
+      'Harkiv',
+      'Párizs',
+      'Velence',
+      'Újdelhi',
+      'Peking',
+    ])
+    expect([name(hu, '', 'pacific ocean'), name(hu, '', 'persian gulf'), name(hu, '', 'arabian gulf'), name(hu, '', 'sea of japan'), name(hu, '', 'south china sea')]).toEqual([
+      'Csendes-óceán',
+      'Perzsa-öböl',
+      'Perzsa-öböl',
+      'Japán-tenger',
+      'Dél-kínai-tenger',
+    ])
+    expect([name(hu, 'HU', 'pest county', true), name(hu, 'HU', 'pest', true), name(hu, 'HU', 'csongrad', true), name(hu, 'RO', 'cluj county', true), name(hu, 'SK', 'kosice region', true)]).toEqual([
+      'Pest vármegye',
+      'Pest vármegye',
+      'Csongrád-Csanád vármegye',
+      'Kolozs megye',
+      'Kassai kerület',
+    ])
+    expect([name(hu, 'HU', 'balaton lake'), name(hu, 'HU', 'hungarian parliament building'), name(hu, 'FR', 'eiffel tower'), name(hu, 'DE', 'bavaria', true), name(hu, 'US', 'new mexico', true)]).toEqual([
+      'Balaton',
+      'Országház',
+      'Eiffel-torony',
+      'Bajorország',
+      'Új-Mexikó',
+    ])
+    // An old name is a search name at most, and the place shows as it comes (Wrocław, Rijeka, Graz, Chișinău); a
+    // medieval one beyond the Carpathians is not in the table at all, nor a mid-size Chinese city's transcription.
+    expect([name(hu, 'PL', 'wroclaw'), name(hu, 'HR', 'rijeka'), name(hu, 'AT', 'graz'), name(hu, 'MD', 'chisinau'), name(hu, 'RO', 'buzau'), name(hu, 'CN', 'hefei')]).toEqual(Array(6).fill(undefined))
+    for (const alias of ['~Kyiv=Kijiv', '~Wrocław=Boroszló', '~Rijeka=Fiume', '~Graz=Grác', '~Chisinau=Kisinyov', '~Komárno=Révkomárom']) expect(hu).toContain(alias)
+    const shownHu = new Set(Object.values(parseExonyms(hu)).flatMap((m) => [...m.values()]))
+    for (const never of ['Kijiv', 'Boroszló', 'Fiume', 'Grác', 'Kisinyov', 'Konstantinápoly', 'Lemberg', 'Leningrád', 'Nándorfehérvár', 'Bodzavásár', 'Nyulak szigete'])
+      expect(shownHu).not.toContain(never)
     // What the native review (2026-11-22) found wrong, as the guides decide it.
     expect([name(de, 'UA', 'kherson'), name(de, 'UA', 'zaporizhzhya'), name(de, 'CN', 'beijing'), name(de, 'PS', 'west bank', true), name(de, '', 'yellow sea')]).toEqual([
       'Cherson',
@@ -309,7 +355,6 @@ describe('the generated tables', () => {
     ])
     expect([name(vi, '', 'xisha islands paracel islands'), name(vi, 'VN', 'thua thien hue province', true), name(vi, 'UA', 'kyiv')]).toEqual(['Quần đảo Hoàng Sa', 'Huế', undefined])
     expect([name(fa, 'UA', 'lviv'), name(fa, 'IR', 'gilan province', true), name(fa, 'IR', 'qods')]).toEqual(['لویو', 'گیلان', 'شهر قدس'])
-    expect([name(hi, 'CH', 'bern'), name(hi, '', 'atlantic ocean')]).toEqual(['बर्न', 'अटलांटिक महासागर'])
     // And what a second pass over it found (a class noun cut with its article, a bare oblast in a where line, the
     // city's own region, Iran's provinces as OpenStreetMap writes them, a district, a key two cities share).
     expect([name(it_, 'PL', 'lesser poland', true), name(de, 'UA', 'luhansk', true), name(ru, 'RU', 'moscow', true), name(fa, 'IR', 'gilan', true)]).toEqual([
@@ -318,12 +363,7 @@ describe('the generated tables', () => {
       'Москва',
       'گیلان',
     ])
-    expect([name(uk, 'UA', 'obolon'), name(vi, 'CN', 'taishan'), name(hi, 'GB', 'wales', true), name(de, '', 'bay of biscay')]).toEqual([
-      'Оболонь',
-      undefined,
-      'वेल्स',
-      'Golf von Biskaya',
-    ])
+    expect([name(uk, 'UA', 'obolon'), name(vi, 'CN', 'taishan'), name(de, '', 'bay of biscay')]).toEqual(['Оболонь', undefined, 'Golf von Biskaya'])
     // A landmark a town shares is a landmark's name only.
     expect(vi).toMatch(/\|US:[^|]*;\^White House=Nhà Trắng[;|]/)
   })
@@ -339,20 +379,17 @@ describe('the generated tables', () => {
     ]
     const crimea = (src: string) =>
       ['Crimea', 'Autonomous Republic of Crimea', 'Republic of Crimea'].map((e) => shown(src, 'UA', e, true))
-    expect([zones(hi), crimea(hi)]).toEqual([
-      ['गाज़ा', 'गाज़ा पट्टी', 'वेस्ट बैंक'],
-      ['क्रीमिया', 'क्रीमिया', 'क्रीमिया'],
-    ])
     expect([zones(vi), crimea(vi)]).toEqual([
       ['Gaza', 'Dải Gaza', 'Bờ Tây'],
       ['Crimea', 'Crimea', 'Crimea'],
     ])
-    expect([zones(de), zones(it_), zones(uk), zones(ru), zones(fa)]).toEqual([
+    expect([zones(de), zones(it_), zones(uk), zones(ru), zones(fa), zones(hu)]).toEqual([
       ['Gaza', 'Gazastreifen', 'Westjordanland'],
       ['Gaza', 'Striscia di Gaza', 'Cisgiordania'],
       ['Газа', 'Сектор Гази', 'Західний берег'],
       ['Газа', 'Сектор Газа', 'Западный берег реки Иордан'],
       ['غزه', 'نوار غزه', 'کرانه باختری'],
+      ['Gáza', 'Gázai övezet', 'Ciszjordánia'],
     ])
     for (const [src, krim] of [
       [de, 'Krim'],
@@ -360,28 +397,9 @@ describe('the generated tables', () => {
       [uk, 'Автономна Республіка Крим'],
       [ru, 'Крым'],
       [fa, 'کریمه'],
+      [hu, 'Krím'],
     ])
       expect(crimea(src)).toEqual([krim, krim, krim])
-    // BBC Hindi's Gaza and GeoNames' West Bank find them, and are never shown.
-    expect([hi.includes('~Gaza=गज़ा'), hi.includes('~*West Bank=पश्चिमी तट')]).toEqual([true, true])
-  })
-
-  it('never puts the Hindi swath beside the place’s name, which may be the Gaza Strip, गाज़ा पट्टी (hi.md §8)', () => {
-    const gaza = parseExonyms(hi).regions.get(`PS|${placeKey('Gaza Strip')}`) ?? ''
-    expect(gaza).toContain('पट्टी')
-    // Every pass sentence that is given the place, as the pass paragraph would say it for a Gaza Strip search.
-    const o = { place: gaza, sat: 'Flock 4', sensor: 'VIIRS', swathKm: 32, deg: 12.5, gsdM: 3, dark: false }
-    const at = { ...o, openArchive: false, time: '10:52', zone: 'IST', heading: 'n' as const }
-    const said = [
-      hiPass.could.insideSwath(at),
-      hiPass.could.radar(at),
-      hiPass.could.camera(at),
-      hiPass.mosaic(at),
-      hiPass.radarImaged(at),
-      hiPass.geo.reached(at),
-    ]
-    const twice = said.flatMap((r) => plain(r).split('।')).filter((s) => s.split('पट्टी').length > 2)
-    expect(twice).toEqual([])
   })
 
   it('name Vietnam’s provinces under the geocoders’ spellings, so a where line says a city once (pre-ship)', () => {

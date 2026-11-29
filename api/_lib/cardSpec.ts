@@ -118,27 +118,19 @@ export const HEAD = { leadLH: 0.94, placeScale: 1.06, placeLH: 0.9, placeGap: 0.
  * is never left alone on a line and a word is never cut ("注 / 视过"). headlineSize picks the size they all fit at.
  */
 export const HEAD_CJK = { leadLH: 1.12, placeLH: 1.1 } as const
-/**
- * Hindi headlines (Devanagari): HEAD's leading × 1.3, the page's --lh-k (src/styles/scripts.css). Vowel signs rise to
- * 0.9 em above the baseline (ि ी े ं) and hang to 0.37 em below it (ु ृ, stacked conjuncts): at 0.94 a line's े touched
- * the conjunct hanging from the line above it.
- */
-export const HEAD_DEVANAGARI = { leadLH: 1.22, placeLH: 1.17 } as const
-
-/** The headline's leading for a card: HEAD, or its script's (Chinese, Japanese and Korean; Devanagari). */
-export function headLeading(spec: Pick<CardSpec, 'cjk' | 'locale'>): { leadLH: number; placeLH: number } {
-  return spec.cjk ? HEAD_CJK : LOCALE_INFO[spec.locale].script === 'devanagari' ? HEAD_DEVANAGARI : HEAD
+/** The headline's leading for a card: HEAD, or Chinese, Japanese and Korean's. */
+export function headLeading(spec: Pick<CardSpec, 'cjk'>): { leadLH: number; placeLH: number } {
+  return spec.cjk ? HEAD_CJK : HEAD
 }
 
 /**
  * The headline's tracking in em, by script, as the page's --track-display (src/styles/scripts.css): Latin −0.02,
- * Cyrillic's denser lowercase −0.015, CJK −0.01, Arabic and Devanagari none (tracking breaks Arabic's joins and cuts
- * Devanagari's headline stroke between letters). The place's serif −0.01, none in Arabic and Devanagari. Every renderer
- * of the card reads these, so the preview, the PNG and the unfurl agree.
+ * Cyrillic's denser lowercase −0.015, CJK −0.01, Arabic none (tracking breaks its joins). The place's serif −0.01, none
+ * in Arabic. Every renderer of the card reads these, so the preview, the PNG and the unfurl agree.
  */
 export function headTracking(locale: Locale): { lead: number; place: number } {
   const script = LOCALE_INFO[locale].script
-  if (script === 'arabic' || script === 'devanagari') return { lead: 0, place: 0 }
+  if (script === 'arabic') return { lead: 0, place: 0 }
   return { lead: script === 'cyrillic' ? -0.015 : script === 'cjk' ? -0.01 : -0.02, place: -0.01 }
 }
 
@@ -436,7 +428,7 @@ export function accentText(head: Rich, locale: Locale): string {
  * app fetches it ahead of a press (src/ui/share/measure.ts). The server card (api/og.tsx) and the tests (their setup
  * file) hand it in up front.
  */
-export type CardMeasure = Pick<typeof Measure, 'textPx' | 'unbreakable' | 'widestPiecePx'>
+export type CardMeasure = Pick<typeof Measure, 'textPx' | 'widestPiecePx'>
 let measure: CardMeasure | undefined
 export function provideCardMeasure(m: CardMeasure): void {
   measure = m
@@ -448,7 +440,6 @@ function measured(): CardMeasure {
   return measure
 }
 const textPx: CardMeasure['textPx'] = (...a) => measured().textPx(...a)
-const unbreakable: CardMeasure['unbreakable'] = (t) => measured().unbreakable(t)
 const widestPiecePx: CardMeasure['widestPiecePx'] = (...a) => measured().widestPiecePx(...a)
 
 /** The smallest headline: every size search stops here (a longer word is cut short instead: fittedPlace). */
@@ -547,105 +538,10 @@ export function headlineSizeCjk(head: Rich, sub?: string, locale?: Locale): numb
   return 36
 }
 
-/**
- * Width in em of a Hindi card's sub-line, per UTF-16 unit: the widest of the Hindi card's lines measured in the sans
- * (HarfBuzz, 2026-11-21). A vowel sign, a virama or a nukta is a unit that adds little or no width, so a count of
- * units errs wide, never narrow.
- */
-const DEVANAGARI_EM = { sub: 0.41 } as const
-
-/** The words of `text` as the renderers break it: at breaking spaces only (a no-break space ties its words into one). */
-const runs = (text: string) => text.split(/[^\S\u00a0]+/).filter(Boolean)
-
-/** How many lines `text` takes in `width` px when each UTF-16 unit is `unit` px wide (greedy, by word). */
-function linesByUnits(text: string, unit: number, width: number): number {
-  let lines = 0
-  let w = 0
-  for (const word of runs(text)) {
-    const ww = word.length * unit
-    if (lines && w + unit + ww <= width) w += unit + ww
-    else {
-      lines++
-      w = ww
-    }
-  }
-  return lines
-}
-
-/**
- * The lines a headline block takes in the column (greedy, by word), each its words, measured in its face at its size
- * (cardMeasure.ts): Latin by the face's advances, so a name in capitals (PROTOMETHEE, 0.47 em a letter) is as wide
- * as it is set, and Devanagari by its letters' forms, so a vowel sign or a nukta adds nothing. Counting 0.37 em a UTF-16
- * unit had both wrong: capitals too narrow (PROTOMETHEE / गुज़रा। left the verb alone) and «गुज़रा।» too wide by its
- * two marks (ISS (ZARYA) गुज़रा। then broke at 72 px where it is one line).
- */
-function linesOf(text: string, role: 'display' | 'serif', size: number, locale: Locale): string[][] {
-  const track = headTracking(locale)[role === 'display' ? 'lead' : 'place']
-  const px = (t: string) => textPx(t, role, size, track, locale)
-  const space = px(' ')
-  const lines: string[][] = []
-  let w = 0
-  for (const word of runs(text)) {
-    // a run breaks after its hyphens too («Baden-» / «Württemberg तक»): counted whole, a two-line place was one line
-    // and the block ran past the readouts' rule
-    unbreakable(word).forEach((piece, i) => {
-      const gap = i ? 0 : space
-      const ww = px(piece)
-      if (lines.length && w + gap + ww <= PANEL.w) {
-        w += gap + ww
-        lines[lines.length - 1].push(piece)
-      } else {
-        lines.push([piece])
-        w = ww
-      }
-    })
-  }
-  return lines
-}
-
-/**
- * One word alone on the last of two or more lines (a lone «देखा।» under «262 उपग्रहों ने»). A last line that is one
- * run of words tied by no-break spaces («ने देखा।») is not alone.
- */
-function lonelyLast(lines: string[][]): boolean {
-  const last = lines[lines.length - 1]
-  return lines.length > 1 && last.length === 1 && !last[0].includes('\u00a0')
-}
-
-/**
- * A Hindi headline's size: at most headlineSize's (the lead in three lines, the place in two), and small enough that
- * the whole block, at HEAD_DEVANAGARI's taller leading and with its sub-line, fits its band. At HEAD's sizes a
- * two-line place, a two-line lead and a sub-line ran into the readouts. A size is also passed over when a word or a
- * run the copy ties is wider than the column (headlineFits: the renderers never break it, so it would overflow), or
- * when a block's last line would hold one word alone: the copy ties the words that must not part (hi.ts), and this
- * keeps a size from leaving an untied one alone.
- */
-export function headlineSizeDevanagari(head: Rich, lead: string, place: string, sub?: string, locale: Locale = 'hi'): number {
-  const leads = head.filter((p) => !isAccent(p)).map((p) => plain([p]).trim()).filter(Boolean)
-  const places = head.filter(isAccent).map((p) => plain(p.accent).trim())
-  const subH = sub ? HEAD.subGap + linesByUnits(sub, DEVANAGARI_EM.sub * CARD_FS.sub, PANEL.w) * CARD_FS.sub * HEAD.subLH : 0
-  for (let S = headlineSize(lead, place); S > HEAD_MIN; S -= 2) {
-    const P = S * HEAD.placeScale
-    if (!headlineFits(head, locale, S)) continue
-    const leadSets = leads.map((t) => linesOf(t, 'display', S, locale))
-    const placeSets = places.map((t) => linesOf(t, 'serif', P, locale))
-    if ([...leadSets, ...placeSets].some(lonelyLast)) continue
-    const leadLines = leadSets.reduce((n, l) => n + l.length, 0)
-    const placeLines = placeSets.map((l) => l.length)
-    if (leadLines > 3 || placeLines.some((n) => n > 2)) continue
-    const blocks = leads.length + places.length
-    const h =
-      leadLines * S * HEAD_DEVANAGARI.leadLH + placeLines.reduce((a, n) => a + n * P * HEAD_DEVANAGARI.placeLH, 0) + Math.max(0, blocks - 1) * P * HEAD.placeGap + subH
-    if (h <= PANEL.headBottom - PANEL.headTop - 8) return S
-  }
-  return HEAD_MIN
-}
-
 /** The headline's size and script flags for a card in `locale` (English and every other script: headlineSize). */
 function headSizing(locale: Locale, head: Rich, lead: string, sub?: string): { size: number; cjk?: true } {
   const script = LOCALE_INFO[locale].script
   if (script === 'cjk') return { size: headlineSizeCjk(head, sub, locale), cjk: true }
-  if (script === 'devanagari') return { size: headlineSizeDevanagari(head, lead, accentText(head, locale), sub, locale) }
   // A word wider than the column steps the size down until it fits (2 px at a time, so it stays as large as it can).
   let S = headlineSize(lead, accentText(head, locale))
   while (S > HEAD_MIN && !headlineFits(head, locale, S)) S -= 2

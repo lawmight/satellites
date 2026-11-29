@@ -12,8 +12,8 @@ import { RANGES, currentSession, fetchLive, fetchStats, liveFor, sendMagicLink, 
 import { ActivityChart, Funnel, RankList, ReachList, Split } from './charts'
 import { liveSeries } from './live'
 import { WorldMap } from './WorldMap'
-import { ACTION_NAMES, DEVICE_NAMES, LEG_NAMES, SOURCE_NAMES, SUPPORT_FROM_NAMES, TIMELAPSE_ACTION_NAMES, TIMELAPSE_FROM_NAMES, VERDICT_NAMES, browserLangReach, browserLanguageName, countryName, fmtAgo, fmtClock, fmtInt, fmtUpdated, fmtPct, fmtSec, fmtStamp, languageName, maintBehind, type FunnelStage, type Reach } from './format'
-import { LOCALE_INFO, LOCALES } from '../../api/_lib/i18n/locales'
+import { ACTION_NAMES, DEVICE_NAMES, LEG_NAMES, RETIRED_LANGUAGES, SOURCE_NAMES, SUPPORT_FROM_NAMES, TIMELAPSE_ACTION_NAMES, TIMELAPSE_FROM_NAMES, VERDICT_NAMES, browserLangReach, browserLanguageName, countryName, fmtAgo, fmtClock, fmtInt, fmtUpdated, fmtPct, fmtSec, fmtStamp, languageName, maintBehind, type FunnelStage, type Reach } from './format'
+import { LOCALE_INFO, LOCALES, isLocale } from '../../api/_lib/i18n/locales'
 
 type View =
   | { kind: 'loading' }
@@ -396,7 +396,8 @@ function Dashboard({ s, live, busy, onRefresh }: { s: AdminStats; live: LiveCoun
   const langs = s.top['session.lang']
   const langTabs = s.dimTotals['session.lang'] ?? 0
   const langEnglish = langs?.find(([v]) => v === 'en')?.[1] ?? 0
-  const langUsed = (langs ?? []).filter(([v, n]) => v && n > 0).length
+  // Among the app's own languages: a retired one's stored tabs (Hindi's, 0032) are listed, not counted as in use.
+  const langUsed = (langs ?? []).filter(([v, n]) => isLocale(v) && n > 0).length
   // Tabs by the browser's first language (0028), any language, and how many of them searched: the languages the app
   // has no translation for, and whether their visitors search as much as the others (what English costs).
   const reach = browserLangReach(s.top['session.browser_lang'], s.top['session.browser_lang_searched'])
@@ -574,7 +575,7 @@ function Dashboard({ s, live, busy, onRefresh }: { s: AdminStats; live: LiveCoun
       <Section n={9} title="LANGUAGES">
         <div className="a-grid3">
           <Panel title="TABS BY LANGUAGE" wide note="A tab counts once a day, in the language it showed an hour or two after it first came that day; a later switch counts from the next day.">
-            <RankList rows={langs} total={langTabs} max={LOCALES.length} label={languageName} empty="No languages recorded yet" cols />
+            <RankList rows={langs} total={langTabs} max={LOCALES.length + Object.keys(RETIRED_LANGUAGES).length} label={languageName} empty="No languages recorded yet" cols />
           </Panel>
           <Panel title="IN USE" note="Of the tabs that recorded a language: tabs from before the app sent one are not counted here.">
             <dl className="a-facts">

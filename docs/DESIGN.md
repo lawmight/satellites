@@ -15,7 +15,7 @@ number is real. The emotion comes from what the data says, not from decoration.
 - **No** glassmorphism. No `backdrop-filter: blur` panels. Panels are flat ink with hairline borders.
 - **No** drop shadows on UI. Depth comes from hairlines, value contrast, and the 3D scene.
 - **No** rounded cards. Border radius is `0` everywhere. The only exception is `2px` on tiny inputs, and only when needed.
-- **No** emoji. **No** icon-library icons (no Lucide, Heroicons, or similar). All glyphs are custom 1px-stroke SVG drawn for this product (see `src/ui/system/Glyph.tsx`).
+- **No** emoji. **No** icon-library icons (no Lucide, Heroicons, or similar). All glyphs are custom 1px-stroke SVG drawn for this product (see `src/ui/system/Glyph.tsx`). The one exception to the stroke and to the palette is the language menu's flags (`src/ui/hud/flags.tsx`; owner, 2026-11-29): still drawn for this product, in a flag's own colours, small, hairlined and a little dimmed until their row is active.
 - **No** filler copy. No "Unlock insights", no "✨", no "Powered by AI". Copy is terse, declarative, and precise.
 - **No** fake numbers. If a value is unknown, show `—`. Never pad with mock data in production paths.
 - **No** generic loaders or spinners. Progress is shown as instrument readouts (text + hairline bar).

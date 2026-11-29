@@ -227,8 +227,8 @@ export function displaySublabel(
     if (bank) return at < 0 ? bank : msgs(enGeo).where(rest!.slice(0, at), bank)
   }
   shown ??= shownCountryName(cc, locale)
-  // Under a label in the language's own script, a part left in Latin letters is left out (Ukrainian, Russian, Persian,
-  // Hindi: exonymsOwnScript).
+  // Under a label in the language's own script, a part left in Latin letters is left out (Ukrainian, Russian, Persian:
+  // exonymsOwnScript).
   const label = place.label && displayLabel({ label: place.label, countryCode: cc, kind: place.kind })
   const script = locale !== 'en' && exonymsOwnScript() && !!label && !LATIN.test(label)
   const parts = rest

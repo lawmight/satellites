@@ -35,7 +35,7 @@ export interface AdminStats {
   /** 'search.label', 'search.country', 'search.source', 'search.cell', 'session.device', 'session.country',
    *  'session.ref', 'session.utm', 'pass_open.sat', 'pass_open.verdict', 'share_action.sat', 'share_action.action',
    *  'timelapse_open.from', 'timelapse_share.action' (0024), 'support_click.from' (0029), 'session.lang' (0027: tabs that named a language, all 20
-   *  from 0028), 'session.browser_lang' and 'session.browser_lang_searched' (0028: tabs by the browser's first
+   *  from 0028, and the ones the app used to speak from 0032), 'session.browser_lang' and 'session.browser_lang_searched' (0028: tabs by the browser's first
    *  language, any language, and those of them that searched; every value) */
   top: Record<string, Ranked>
   /** `legs` (0031): where a search's wait went, per leg (src/app/telemetry.ts searchLegs): how many searches said it,

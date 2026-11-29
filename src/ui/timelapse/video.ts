@@ -454,10 +454,10 @@ export async function renderVideo(frames: readonly Frame[], opts: VideoOptions):
   if (!ctx) throw new Error('No canvas')
   ctx.imageSmoothingQuality = 'high'
   const u = side / 1080
-  // The mono's tracking, except on letters that join or share a stroke (an Arabic or Hindi readout, an Arabic or
+  // The mono's tracking, except on letters that join or share a stroke (an Arabic or Persian readout, an Arabic or
   // Devanagari place name in any language).
   const track = 1.6 * u
-  const subTrack = info.script === 'arabic' || info.script === 'devanagari' || subs.some(joins) ? 0 : track
+  const subTrack = info.script === 'arabic' || subs.some(joins) ? 0 : track
   const art: Art = {
     ctx,
     side,

@@ -1,7 +1,7 @@
 /**
  * The language switcher: a quiet mono line in the top-left readout (after "How this works") that opens a hairline
- * menu of the languages, each written in its own script, the current one marked with the signal diamond ("you are
- * here", DESIGN §2). Most visitors never need it (index.html chooses from the browser); it is for the reader whose
+ * menu of the languages, each written in its own script beside its flag (./flags.tsx: found by sight before twenty
+ * names are read; owner, 2026-11-29), the current one marked with the signal diamond ("you are here", DESIGN §2). Most visitors never need it (index.html chooses from the browser); it is for the reader whose
  * browser speaks a language they don't want here, so it is always visible but never loud.
  *
  * The menu is a portal on <body> above the panels (the bottom sheet can cover the HUD's corner), placed from the
@@ -21,6 +21,7 @@ import { LOCALE_INFO, type Locale } from '../../../api/_lib/i18n/locales'
 import enSwitcher from '@/i18n/en/switcher'
 import { setLocale, useLocale, useMsgs } from '@/i18n/runtime'
 import { useBackLayer } from '@/lib/backStack'
+import { Flag } from './flags'
 import s from './LanguageSwitcher.module.css'
 
 /** Least distance from the menu to the viewport's edges (the menu's max-width in the CSS keeps the same). */
@@ -41,10 +42,18 @@ const wraps = (name: Element) => {
 /** The columns for this viewport. */
 const columnsFor = (width: number, height: number) => (width >= WIDE || height < SHORT_VIEW ? 4 : 2)
 
-/** English first, then the Latin-script languages by their own names, then the others by script, in Unicode's order. */
-const ORDER: readonly Locale[] = [
-  'en', 'id', 'de', 'es', 'fr', 'it', 'nl', 'pl', 'pt-BR', 'vi', 'tr',
-  'ru', 'uk', 'ar', 'fa', 'hi', 'ja', 'ko', 'zh-Hans', 'zh-Hant',
+/**
+ * By how much each language is used, most first (owner, 2026-11-29), so most readers find theirs in the first column:
+ * the tabs shown in each language over the week to 2026-11-29 (the admin page's TABS BY LANGUAGE: en 336,136, de
+ * 13,595, fr 9,576, ru 6,833, nl 5,132, es 3,850, pl 3,366, pt-BR 2,258, tr 1,995, it 1,553, zh-Hans 1,250, uk 1,122,
+ * vi 385, fa 366, ar 265, ja 159, zh-Hant 139, ko 78, id 72). Two places are not the count's: Hungarian, new that
+ * day, stands where its browsers' tabs put it (36,142 that week, second only to English), and Traditional Chinese
+ * stands right after Simplified, so a reader of either finds both together. The order is fixed here, not read from
+ * the stats: the menu must not wait on a request, nor move under a returning reader. Count again when it has drifted.
+ */
+export const ORDER: readonly Locale[] = [
+  'en', 'hu', 'de', 'fr', 'ru', 'nl', 'es', 'pl', 'pt-BR', 'tr',
+  'it', 'zh-Hans', 'zh-Hant', 'uk', 'vi', 'fa', 'ar', 'ja', 'ko', 'id',
 ]
 
 /**
@@ -244,7 +253,10 @@ export function LanguageSwitcher({ className }: { className?: string }) {
                       data-busy={busy === l ? '' : undefined}
                       onClick={() => void pick(l)}
                     >
-                      <span className={s.mark} aria-hidden="true" />
+                      <span className={s.lead} aria-hidden="true">
+                        <Flag locale={l} className={s.flag} />
+                        <span className={s.mark} />
+                      </span>
                       <span className={s.name} dir={li.dir}>
                         {li.native}
                       </span>

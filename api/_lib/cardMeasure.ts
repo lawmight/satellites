@@ -9,9 +9,9 @@
  *
  * Latin, Cyrillic and Vietnamese are the faces' advances and kerning (a pair the table leaves out is kerned by less
  * than 0.002 em; an accented letter is kerned as its base letter), within a pixel of what the renderers set either
- * way; Arabic and Devanagari are rebuilt from their letters' forms in the widest of the renderers' faces (satori's);
- * Han, kana and hangul are a full em; the other South and South-East Asian scripts 0.65 em a code point, their signs
- * included (Thai 0.4); anything else 0.65 em a letter.
+ * way; Arabic is rebuilt from its letters' forms in the widest of the renderers' faces (satori's); Han, kana and
+ * hangul are a full em; the South and South-East Asian scripts 0.65 em a code point, their signs included (Thai 0.4);
+ * anything else 0.65 em a letter.
  *
  * The pieces are what no renderer breaks: words between breaking spaces (a no-break space ties its words), split after
  * a hyphen only where all three break, between a letter or digit and a letter (Unicode's line breaking keeps «-80» and
@@ -22,7 +22,7 @@
  * (api/og.tsx) and by the app only with a share (src/ui/share/measure.ts), so a search never downloads the tables. It
  * imports nothing but its tables, so the app's chunk of it is the two modules alone.
  */
-import { ARABIC_FROM, ARABIC_WIDTHS, BRAND_FILES, DEVANAGARI_FROM, DEVANAGARI_WIDTHS, KERNING, WIDTHS, WIDTH_RANGES } from './cardWidths.gen.js'
+import { ARABIC_FROM, ARABIC_WIDTHS, BRAND_FILES, KERNING, WIDTHS, WIDTH_RANGES } from './cardWidths.gen.js'
 import type { Locale } from './i18n/locales.js'
 
 /** The headline's two faces: the condensed display (its text parts) and the serif italic (its accent, the place). */
@@ -45,10 +45,6 @@ function latinIndex(cp: number): number {
 
 const MARK = /\p{M}/u
 const ARABIC = /[\u0600-\u06ff\u0750-\u077f\u08a0-\u08ff\ufb50-\ufdff\ufe70-\ufeff]/
-const DEVANAGARI = /[\u0900-\u097f]/
-const CONSONANT = /[\u0915-\u0939\u0958-\u095f\u0978-\u097f]/
-const VIRAMA = '\u094d'
-const NUKTA = '\u093c'
 /** Full-width: Han, kana, hangul, CJK punctuation (as cjkEm in cardSpec.ts). */
 const WIDE = /[\u1100-\u11ff\u2e80-\u9fff\uac00-\ud7af\uf900-\ufaff\uff00-\uffef]/
 /** Spaces a renderer draws as a space (cardSpaces turns U+202F and U+2009 into U+00A0 on every card). */
@@ -113,36 +109,6 @@ function arabicEm(chars: string[], role: HeadRole): number {
   return w
 }
 
-/** A Devanagari run's width: half forms before a virama and a consonant, a reph or a rakar adding nothing, रु and रू. */
-function devanagariEm(chars: string[], role: HeadRole): number {
-  const { base, half, ru } = DEVANAGARI_WIDTHS[role]
-  const at = (ch: string) => ch.codePointAt(0)! - DEVANAGARI_FROM
-  let w = 0
-  for (let i = 0; i < chars.length; i++) {
-    const ch = chars[i]
-    if (CONSONANT.test(ch)) {
-      let v = i + 1
-      if (chars[v] === NUKTA) v++
-      const next = chars[v + 1]
-      if (chars[v] === VIRAMA && next && CONSONANT.test(next)) {
-        // र् before a consonant is the reph, a mark over it; ्र after one is the rakar, a stroke on it
-        const reph = ch === '\u0930' && (i === 0 || chars[i - 1] !== VIRAMA)
-        if (next === '\u0930') w += em(base, at(ch)) ?? 0.5
-        else if (!reph) w += em(half, at(ch)) ?? em(base, at(ch)) ?? 0.5
-        i = next === '\u0930' ? v + 1 : v
-        continue
-      }
-      if (ch === '\u0930' && (chars[i + 1] === '\u0941' || chars[i + 1] === '\u0942')) {
-        w += (em(base, at(ch)) ?? 0.5) + (em(ru, chars[i + 1] === '\u0941' ? 0 : 1) ?? 0)
-        i++
-        continue
-      }
-    }
-    w += em(base, at(ch)) ?? (MARK.test(ch) ? 0 : 0.5)
-  }
-  return w
-}
-
 /**
  * The width of `text` in em in a headline face, tracking aside: each run of one script measured as that script is
  * (see the top of this file).
@@ -153,13 +119,12 @@ export function textEm(text: string, role: HeadRole, locale: Locale): number {
   let prev = ''
   for (let i = 0; i < chars.length; ) {
     const ch = chars[i]
-    if (ARABIC.test(ch) || DEVANAGARI.test(ch)) {
+    if (ARABIC.test(ch)) {
       prev = ''
-      const script = ARABIC.test(ch) ? ARABIC : DEVANAGARI
       let j = i + 1
       // a run of the script and the marks and joiners inside it
-      while (j < chars.length && (script.test(chars[j]) || MARK.test(chars[j]) || chars[j] === '\u200c' || chars[j] === '\u200d')) j++
-      w += script === ARABIC ? arabicEm(chars.slice(i, j), role) : devanagariEm(chars.slice(i, j), role)
+      while (j < chars.length && (ARABIC.test(chars[j]) || MARK.test(chars[j]) || chars[j] === '\u200c' || chars[j] === '\u200d')) j++
+      w += arabicEm(chars.slice(i, j), role)
       i = j
       continue
     }
@@ -175,11 +140,11 @@ export function textEm(text: string, role: HeadRole, locale: Locale): number {
 /** Thai: its letters and signs measure about 0.35 em a code point in satori's Noto Sans Thai (Bangkok's full name). */
 const THAI = /[\u0e00-\u0e7f]/
 /**
- * The other Indic scripts, Lao, Myanmar and Khmer: their vowel signs take room of their own, so every code point
- * counts, at up to 0.64 em (satori's Noto faces, 2026-11-22: Tamil «விசாகப்பட்டினம்» 0.56, Malayalam 0.55, Myanmar
+ * The Indic scripts, Lao, Myanmar and Khmer: their vowel signs take room of their own (or, in Devanagari, none, which
+ * only errs wide), so every code point counts, at up to 0.64 em (satori's Noto faces, 2026-11-22: Tamil «விசாகப்பட்டினம்» 0.56, Malayalam 0.55, Myanmar
  * 0.59, Lao 0.64).
  */
-const SOUTH_ASIAN = /[\u0980-\u0dff\u0e80-\u0eff\u1000-\u109f\u1780-\u17ff]/
+const SOUTH_ASIAN = /[\u0900-\u0dff\u0e80-\u0eff\u1000-\u109f\u1780-\u17ff]/
 
 /** A character none of the tables covers. */
 function otherEm(ch: string): number {

@@ -30,6 +30,7 @@ const CASES: [Locale, string, string, string][] = [
   ['fr', 'Au moins 1\u00a0713\u00a0images ont été rendues publiques.', '713', 'images'],
   ['es', 'Se publicaron al\u00a0menos 12\u00a0345\u00a0imágenes.', '345', 'imágenes'],
   ['tr', 'En\u00a0az\u00a012.345 görüntü kamuya açıldı.', 'az', '12.345'],
+  ['hu', 'Legalább 12\u00a0345\u00a0felvételt tettek közzé.', '345', 'felvételt'],
 ]
 
 describe('the server card keeps a no-break space after a count', () => {

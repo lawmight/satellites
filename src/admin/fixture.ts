@@ -40,10 +40,13 @@ const CITIES: [number, number, number][] = [
   [-37.8, 145.0, 8], [-27.5, 153.0, 4], [-36.8, 174.8, 3], [21.3, -157.9, 2],
 ]
 
-/** Each language's share of the tabs that named one (0027): every language has a few. */
+/**
+ * Each language's share of the tabs that named one (0027): every language has a few, and so does Hindi, which the app
+ * spoke for eight days (0032): its stored tabs are still listed, as retired.
+ */
 const LANGS: [string, number][] = [
   ['en', 0.58], ['es', 0.085], ['de', 0.062], ['fr', 0.053], ['pt-BR', 0.046], ['ja', 0.038], ['it', 0.025], ['nl', 0.02],
-  ['pl', 0.017], ['tr', 0.015], ['ko', 0.013], ['zh-Hans', 0.012], ['id', 0.01], ['uk', 0.008], ['ar', 0.007], ['ru', 0.006], ['zh-Hant', 0.005], ['vi', 0.004], ['fa', 0.003], ['hi', 0.003],
+  ['pl', 0.017], ['tr', 0.015], ['ko', 0.013], ['zh-Hans', 0.012], ['id', 0.01], ['uk', 0.008], ['ar', 0.007], ['ru', 0.006], ['zh-Hant', 0.005], ['vi', 0.004], ['fa', 0.003], ['hu', 0.003], ['hi', 0.001],
 ]
 
 /**
