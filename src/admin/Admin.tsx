@@ -1,17 +1,19 @@
 /**
  * /admin: what people do in Watched, at a glance. Sign-in is a Supabase email magic link; the stats come from
  * the admin_stats RPC, which only answers for the admin's email (checked in the database).
- * The stats are computed hourly. Sessions, searches and shares, and the activity chart's bars, also add what was
+ * The stats are computed hourly. Sessions, searches and shares, and the activity chart's points, also add what was
  * counted since (admin_live), read with every load and Refresh and every 30 s while the page is in view; the rest of
  * the page waits for the hour, and the note under the totals says so.
  * DEV only: /admin?mock=1 renders a fixture without signing in (src/admin/fixture.ts).
  */
-import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { Fragment, useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Wordmark } from '@/ui/system/Wordmark'
 import { RANGES, currentSession, fetchLive, fetchStats, liveFor, sendMagicLink, signOut, supabase, takeAuthError, verifyCode, type AdminStats, type LiveCounts, type Range } from './api'
-import { ActivityChart, Funnel, RankList, Split, WorldMap } from './charts'
+import { ActivityChart, Funnel, RankList, ReachList, Split } from './charts'
 import { liveSeries } from './live'
-import { ACTION_NAMES, DEVICE_NAMES, SOURCE_NAMES, TIMELAPSE_ACTION_NAMES, TIMELAPSE_FROM_NAMES, VERDICT_NAMES, countryName, fmtAgo, fmtClock, fmtInt, fmtUpdated, fmtPct, fmtSec, fmtStamp, maintBehind } from './format'
+import { WorldMap } from './WorldMap'
+import { ACTION_NAMES, DEVICE_NAMES, LEG_NAMES, RETIRED_LANGUAGES, SOURCE_NAMES, SUPPORT_FROM_NAMES, TIMELAPSE_ACTION_NAMES, TIMELAPSE_FROM_NAMES, VERDICT_NAMES, browserLangReach, browserLanguageName, countryName, fmtAgo, fmtClock, fmtInt, fmtUpdated, fmtPct, fmtSec, fmtStamp, languageName, maintBehind, type FunnelStage, type Reach } from './format'
+import { LOCALE_INFO, LOCALES, isLocale } from '../../api/_lib/i18n/locales'
 
 type View =
   | { kind: 'loading' }
@@ -303,9 +305,28 @@ function Section({ n, title, children, className }: { n: number; title: string; 
   )
 }
 
-function Panel({ title, children, note }: { title: string; children: ReactNode; note?: string }) {
+/** The map and its lists. Its own component, so pointing at a place in the list redraws the map's reticle and not the page. */
+function Places({ top, searches }: { top: AdminStats['top']; searches: number }) {
+  const [pointed, setPointed] = useState<string | null>(null)
   return (
-    <div className="a-panel">
+    <div className="a-places">
+      <WorldMap cells={top['search.cell']} labels={top['search.label']} total={searches} focus={pointed} />
+      <div className="a-places-lists">
+        <Panel title="TOP PLACES">
+          <RankList rows={top['search.label']} total={searches} max={10} accent onPoint={setPointed} />
+        </Panel>
+        <Panel title="TOP COUNTRIES SEARCHED">
+          <RankList rows={top['search.country']} total={searches} max={8} label={countryName} />
+        </Panel>
+      </div>
+    </div>
+  )
+}
+
+/** `wide`: two columns of a three-column grid (the whole row in two- and one-column layouts). */
+function Panel({ title, children, note, wide }: { title: string; children: ReactNode; note?: string; wide?: boolean }) {
+  return (
+    <div className={wide ? 'a-panel a-panel-wide' : 'a-panel'}>
       <h3 className="a-label">{title}</h3>
       {children}
       {note && <p className="a-note">{note}</p>}
@@ -350,7 +371,8 @@ function Dashboard({ s, live, busy, onRefresh }: { s: AdminStats; live: LiveCoun
   const rec = s.recorded
   const shares = (t.share_action ?? 0) + (live?.share_action ?? 0)
   const conv = f.search ? (f.share_action ?? 0) / f.search : null
-  const stages = [
+  // Every step is a share of the recorded sessions (funnelShares): the funnel is counted from recorded events only.
+  const stages: FunnelStage[] = [
     { key: 'search', label: 'Searched', n: f.search ?? 0 },
     { key: 'results', label: 'Saw results', n: f.results ?? 0 },
     { key: 'pass_open', label: 'Opened a pass', n: f.pass_open ?? 0 },
@@ -360,6 +382,8 @@ function Dashboard({ s, live, busy, onRefresh }: { s: AdminStats; live: LiveCoun
   ]
   const r = s.results
   const v = s.vitals
+  // Searches that said where their wait went (0031): every one of them says the first leg.
+  const legSearches = r.legs.t_report?.n ?? 0
   // The time-lapse (0022's events; its lists from 0024).
   // Its opens are counted live too (0026); the ratios below stay on the hourly numbers, like the tiles' sub-lines.
   const lapseOpens = t.timelapse_open ?? 0
@@ -367,6 +391,20 @@ function Dashboard({ s, live, busy, onRefresh }: { s: AdminStats; live: LiveCoun
   const lapseShared = (action: string) => s.top['timelapse_share.action']?.find((x) => x[0] === action)?.[1] ?? 0
   const lapseVideos = lapseShared('video')
   const lapseLinks = lapseShared('link')
+  // Tabs by language (0027). Only tabs whose app named one are in the list (none from before it did), so its shares
+  // are of those tabs (dimTotals), not of every session.
+  const langs = s.top['session.lang']
+  const langTabs = s.dimTotals['session.lang'] ?? 0
+  const langEnglish = langs?.find(([v]) => v === 'en')?.[1] ?? 0
+  // Among the app's own languages: a retired one's stored tabs (Hindi's, 0032) are listed, not counted as in use.
+  const langUsed = (langs ?? []).filter(([v, n]) => isLocale(v) && n > 0).length
+  // Tabs by the browser's first language (0028), any language, and how many of them searched: the languages the app
+  // has no translation for, and whether their visitors search as much as the others (what English costs).
+  const reach = browserLangReach(s.top['session.browser_lang'], s.top['session.browser_lang_searched'])
+  const reachTabs = Math.max(s.dimTotals['session.browser_lang'] ?? 0, reach.all.tabs)
+  const searchedShare = (x: Reach) => (x.tabs ? x.searched / x.tabs : null)
+  const mostAsked = reach.rows.find((r) => r.translation === 'none')
+  const unlisted = LOCALES.filter((l) => !LOCALE_INFO[l].listed).map((l) => LOCALE_INFO[l].english)
   const now = useNow(30e3)
   // A database from 0016 on says where the range starts, and its days are US Eastern; before, they were UTC.
   const etDays = s.from != null
@@ -415,8 +453,10 @@ function Dashboard({ s, live, busy, onRefresh }: { s: AdminStats; live: LiveCoun
 
       <div className="a-cols">
         <Section n={3} title="FUNNEL · SESSIONS">
-          <Funnel stages={stages} />
-          <p className="a-note">Sessions that reached each step. The last column is the share of the step before.</p>
+          <Funnel stages={stages} sessions={rec.session} />
+          <p className="a-note">
+            Sessions that reached each step at least once (Searched: had at least one search), and their share of the {fmtInt(rec.session)} sessions recorded in this range.
+          </p>
         </Section>
         <Section n={4} title="HOW PEOPLE SEARCH">
           <RankList rows={s.top['search.source']} total={rec.search} label={(x) => SOURCE_NAMES[x] ?? x} />
@@ -424,17 +464,7 @@ function Dashboard({ s, live, busy, onRefresh }: { s: AdminStats; live: LiveCoun
       </div>
 
       <Section n={5} title="PLACES">
-        <div className="a-places">
-          <WorldMap cells={s.top['search.cell']} />
-          <div className="a-places-lists">
-            <Panel title="TOP PLACES">
-              <RankList rows={s.top['search.label']} total={rec.search} max={10} accent />
-            </Panel>
-            <Panel title="TOP COUNTRIES SEARCHED">
-              <RankList rows={s.top['search.country']} total={rec.search} max={8} label={countryName} />
-            </Panel>
-          </div>
-        </div>
+        <Places top={s.top} searches={rec.search} />
       </Section>
 
       <Section n={6} title="SATELLITES">
@@ -455,6 +485,9 @@ function Dashboard({ s, live, busy, onRefresh }: { s: AdminStats; live: LiveCoun
         <div className="a-grid3">
           <Panel title="SHARE ACTIONS">
             <Split rows={s.top['share_action.action']} total={t.share_action} names={ACTION_NAMES} />
+          </Panel>
+          <Panel title="BUY ME A COFFEE · PRESSES" note="Presses of the support link, by where it was (0029). A press is not a coffee: the page it opens is Buy Me a Coffee's.">
+            <Split rows={s.top['support_click.from']} total={s.dimTotals['support_click.from'] ?? t.support_click ?? 0} names={SUPPORT_FROM_NAMES} />
           </Panel>
           <Panel title="DEVICES">
             <Split rows={s.top['session.device']} total={rec.session} names={DEVICE_NAMES} />
@@ -488,6 +521,29 @@ function Dashboard({ s, live, busy, onRefresh }: { s: AdminStats; live: LiveCoun
               </dd>
             </dl>
           </Panel>
+          <Panel
+            title="WHERE A SEARCH'S WAIT GOES · P50 · P90"
+            note={
+              legSearches
+                ? `From ${fmtInt(legSearches)} searches (a quarter of tabs report it). The first four follow one another and add up to first results; the engine's three run side by side, each from its start.`
+                : undefined
+            }
+          >
+            {legSearches ? (
+              <dl className="a-facts">
+                {LEG_NAMES.filter(([key]) => r.legs[key]?.n).map(([key, name]) => (
+                  <Fragment key={key}>
+                    <dt>{name}</dt>
+                    <dd>
+                      {fmtSec(r.legs[key].p50)} · {fmtSec(r.legs[key].p90)} <small>S</small>
+                    </dd>
+                  </Fragment>
+                ))}
+              </dl>
+            ) : (
+              <p className="a-empty">Not recorded yet</p>
+            )}
+          </Panel>
         </div>
       </Section>
 
@@ -516,8 +572,69 @@ function Dashboard({ s, live, busy, onRefresh }: { s: AdminStats; live: LiveCoun
         </div>
       </Section>
 
+      <Section n={9} title="LANGUAGES">
+        <div className="a-grid3">
+          <Panel title="TABS BY LANGUAGE" wide note="A tab counts once a day, in the language it showed an hour or two after it first came that day; a later switch counts from the next day.">
+            <RankList rows={langs} total={langTabs} max={LOCALES.length + Object.keys(RETIRED_LANGUAGES).length} label={languageName} empty="No languages recorded yet" cols />
+          </Panel>
+          <Panel title="IN USE" note="Of the tabs that recorded a language: tabs from before the app sent one are not counted here.">
+            <dl className="a-facts">
+              <dt>TABS WITH A LANGUAGE</dt>
+              <dd>
+                {fmtInt(langTabs)} <small>OF {fmtInt(rec.session)}</small>
+              </dd>
+              <dt>NOT IN ENGLISH</dt>
+              <dd>{langTabs ? fmtPct((langTabs - langEnglish) / langTabs) : '—'}</dd>
+              <dt>LANGUAGES IN USE</dt>
+              <dd>
+                {langUsed} <small>OF {LOCALES.length}</small>
+              </dd>
+            </dl>
+          </Panel>
+        </div>
+      </Section>
+
+      <Section n={10} title="BROWSER LANGUAGES">
+        <div className="a-grid3">
+          <Panel
+            title="TABS BY BROWSER LANGUAGE"
+            wide
+            note="A tab counts once a day, by its browser’s first language without the region (pt, not pt-BR). Searched: the share of those tabs that searched that day; the line under each is that share, the tick the average of all of them."
+          >
+            <ReachList rows={reach.rows} total={reachTabs} avg={searchedShare(reach.all)} empty="No browser languages recorded yet" />
+          </Panel>
+          <Panel
+            title="WITHOUT A TRANSLATION"
+            note={`Of the tabs that recorded a browser language. A browser that also lists a language the app speaks can show that one: section 09 counts what tabs showed.${unlisted.length ? ` Translated but not chosen for a browser until reviewed: ${unlisted.join(', ')}.` : ''}`}
+          >
+            <dl className="a-facts">
+              <dt>TABS WITH A BROWSER LANGUAGE</dt>
+              <dd>
+                {fmtInt(reachTabs)} <small>OF {fmtInt(rec.session)}</small>
+              </dd>
+              <dt>FIRST LANGUAGE NOT TRANSLATED</dt>
+              <dd>{reach.all.tabs ? fmtPct(reach.untranslated.tabs / reach.all.tabs) : '—'}</dd>
+              <dt>SEARCHED · TRANSLATED</dt>
+              <dd>{fmtPct(searchedShare(reach.translated))}</dd>
+              <dt>SEARCHED · NOT TRANSLATED</dt>
+              <dd>{fmtPct(searchedShare(reach.untranslated))}</dd>
+              <dt>MOST ASKED, NOT TRANSLATED</dt>
+              <dd>
+                {mostAsked ? (
+                  <>
+                    <span className="a-facts-name">{browserLanguageName(mostAsked.code)}</span> <small>{fmtInt(mostAsked.tabs)} {mostAsked.tabs === 1 ? 'TAB' : 'TABS'}</small>
+                  </>
+                ) : (
+                  '—'
+                )}
+              </dd>
+            </dl>
+          </Panel>
+        </div>
+      </Section>
+
       <div className="a-cols">
-        <Section n={9} title="RECENT SEARCHES">
+        <Section n={11} title="RECENT SEARCHES">
           {s.recentSearches.length ? (
             <ul className="a-feed">
               {s.recentSearches.map((x, i) => (
@@ -534,7 +651,7 @@ function Dashboard({ s, live, busy, onRefresh }: { s: AdminStats; live: LiveCoun
             <p className="a-empty">No searches in this range.</p>
           )}
         </Section>
-        <Section n={10} title="RECENT ERRORS">
+        <Section n={12} title="RECENT ERRORS">
           {s.recentErrors.length ? (
             <ul className="a-feed">
               {s.recentErrors.map((x, i) => (

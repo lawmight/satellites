@@ -11,7 +11,7 @@
  *   inside its frame loop, never through a React subscription.
  */
 import { create } from 'zustand'
-import type { Pass, Place, ProgressEvent, Report } from '@/types'
+import type { MessageRef, Pass, Place, ProgressEvent, Report } from '@/types'
 import type { Share } from '@/lib/backend'
 
 /** CSS px of the viewport covered by UI on each edge. The camera frames the globe inside what's left. */
@@ -55,12 +55,24 @@ export type CameraIntent =
 
 export interface AppState {
   phase: Phase
-  error?: string
+  /**
+   * The fault notice's message (phase 'error'): a ref into the 'app' namespace (src/app/messageRefs.ts: CATALOG_FAULT,
+   * COMPUTE_FAULT), never a sentence. ErrorNotice shows it in the visitor's language; the usage stats log its English.
+   */
+  error?: MessageRef
+  /** What failed, in the code's words (an error's name and message): for the usage stats, never shown. */
+  errorCause?: string
   place?: Place
   report?: Report
   /** The [start, end] window of the report being computed (ms). Set by the controller before computing. */
   pendingWindow?: [number, number]
   progress?: ProgressEvent
+  /**
+   * What this search's engine said before the search was on screen (a link's search starts under the loading screen:
+   * src/app/engineRun.ts): each step's first and newest line, with its time. The readout folds these first, so a step
+   * that ran early shows how long it took. Undefined for a search that started when it was asked for.
+   */
+  progressBefore?: ProgressEvent[]
   selectedPassId?: string
   hoveredNorad?: number
   /** Simulation clock. When `live`, the globe advances simTime with wall time. */
@@ -94,11 +106,12 @@ export interface AppState {
   pinAtCentre: number
 
   // actions
-  setPhase: (p: Phase, error?: string) => void
+  setPhase: (p: Phase, error?: MessageRef, errorCause?: string) => void
   setPlace: (p?: Place) => void
   setPendingWindow: (w?: [number, number]) => void
   setReport: (r?: Report) => void
   setProgress: (e?: ProgressEvent) => void
+  setProgressBefore: (lines?: ProgressEvent[]) => void
   selectPass: (id?: string) => void
   setHoveredNorad: (n?: number) => void
   setTimeMode: (m: AppState['timeMode']) => void
@@ -138,11 +151,12 @@ export const useApp = create<AppState>((set) => ({
   pinReady: false,
   pinAtCentre: 0,
 
-  setPhase: (phase, error) => set({ phase, error }),
+  setPhase: (phase, error, errorCause) => set({ phase, error, errorCause }),
   setPlace: (place) => set({ place }),
   setPendingWindow: (pendingWindow) => set({ pendingWindow }),
   setReport: (report) => set({ report }),
   setProgress: (progress) => set({ progress }),
+  setProgressBefore: (progressBefore) => set({ progressBefore }),
   selectPass: (selectedPassId) => set({ selectedPassId }),
   setHoveredNorad: (hoveredNorad) => set({ hoveredNorad }),
   setTimeMode: (timeMode) => set({ timeMode }),
@@ -173,6 +187,7 @@ export const useApp = create<AppState>((set) => ({
       shared: undefined,
       pendingWindow: undefined,
       progress: undefined,
+      progressBefore: undefined,
       selectedPassId: undefined,
       timeMode: 'live',
       simTime: Date.now(),

@@ -21,13 +21,14 @@
  *    landing is read by its depth).
  * Layers stack in their drawn order (results < pass < search < lightbox < share < about), not in the order they opened:
  * a pass a share link selects while About is up goes under About, so Back closes what is on top.
- * A deep or share link opens straight onto results: when those results actually open, a landing entry is slipped in
- * under them, so Back from a shared link lands on Watched's landing instead of leaving (not on a reload: the history
- * already has its entries).
+ * A deep or share link, or a place page (src/lib/placePage.ts), opens straight onto results: when those results
+ * actually open, a landing entry is slipped in under them, so Back from a shared link lands on Watched's landing
+ * instead of leaving (not on a reload: the history already has its entries).
  *
  * Pure core (createBackStack) with the browser wiring around it; the rules are unit-tested (backStack.test.ts).
  */
 import { useEffect, useRef } from 'react'
+import { opensOnResults } from './placePage'
 
 export interface HistoryLike {
   pushState(data: unknown, unused: string, url?: string | null): void
@@ -82,7 +83,7 @@ export const MOVE_TIMEOUT_MS = 1000
 const LATE_FORGET_MS = 10_000
 
 /** Drawn order of the layers, bottom first: a layer opens beneath any open layer drawn above it. Unknown names go on top. */
-export const LAYER_RANK: Readonly<Record<string, number>> = { results: 0, pass: 1, search: 2, lightbox: 3, timelapse: 4, share: 5, about: 6 }
+export const LAYER_RANK: Readonly<Record<string, number>> = { results: 0, pass: 1, search: 2, lightbox: 3, timelapse: 4, share: 5, about: 6, language: 7 }
 const rankOf = (name: string) => LAYER_RANK[name] ?? Number.MAX_SAFE_INTEGER
 type Stamp = { s: string; d: number }
 
@@ -394,7 +395,7 @@ function tabId(): string {
 /** The page's back stack (created on first use; inert outside a browser). */
 export function backStack(): BackStack | null {
   if (instance || typeof window === 'undefined' || typeof history === 'undefined') return instance
-  const deep = location.pathname === '/' && /[?&](q|s)=/.test(location.search)
+  const deep = opensOnResults(location.pathname, location.search)
   const h: HistoryLike = {
     pushState: (d, u, url) => history.pushState(d, u, url),
     replaceState: (d, u, url) => history.replaceState(d, u, url),

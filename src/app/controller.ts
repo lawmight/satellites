@@ -6,11 +6,20 @@
  *   /?q=<lat>,<lon>&n=<label>[&p=<passId>]   deep link straight to a report
  *   /?q=…&norad=<id>&t=<ms>                  share's fallback deep link: that satellite's pass nearest t
  *   /?s=<shareId>                            open a shared pass
+ *   /place/<slug>                            a place page: straight to that place's report (src/lib/placePage.ts)
  *
  * Timing contract (decision #10, one continuous instrument):
  *  - Boot waits only for the globe's first light and the fonts. The catalog loads in parallel (its points
  *    fade in on their own) and the share lookup starts at t=0, so a share link resolves while the boot log
  *    is still up and the curtain lifts straight onto the computing panel.
+ *  - A link's search starts under the loading screen (startAhead, src/app/engineRun.ts), as soon as the globe's code
+ *    has arrived (and, for a share, its lookup has answered). The archives' three waits in a row (scene search, cloud
+ *    masks, lead photo) then overlap the globe's start-up, the fonts and the sharp map's wait instead of following
+ *    them; runReport takes the run over when the curtain lifts, with whatever it has found by then. Nothing shows
+ *    sooner than before (the dwell and the camera still set the earliest arrival): the wait after the curtain is
+ *    what shrinks. Not from the first moment of boot: the search is about 1 MB of answers and pictures, and on a
+ *    slow connection that competed with the globe's code for the line. Measured at 1.6 Mbit/s (2026-11-27): first
+ *    light 7.3 s → 10.2 s, and the results no sooner, because there the orbit catalog's download is what they wait for.
  *  - Share links get at least 2.5 s after first light (a slow globe chunk must not eat their budget), and a
  *    share that answers later still opens if the landing is untouched (R2K1). Deep and share links wait up to
  *    1.2 s after first light for the sharp day map, so their flight is planned once, at the sharp range (R2K2).
@@ -28,11 +37,19 @@ import { timelapseParam, useTimelapseUi } from '@/state/timelapse'
 import { useApp } from '@/state/store'
 import type { Capture, Place, ProgressEvent, Report } from '@/types'
 import type { EngineReport } from '@/engine/report'
-import { currentCatalog, loadCatalog, loadCatalogNames } from '@/engine/catalog'
-import { ensureTz } from '@/imagery'
+import { isCatalogLoadError, loadCatalog, loadCatalogNames } from '@/engine/catalog'
+import enApp from '@/i18n/en/app'
+import enPlaces from '@/i18n/en/places'
+import { msgs, waitBeforeSwitch } from '@/i18n/runtime'
+import { ensureTz, needsLinkCountry, prefetchExonyms, resolveLinkCountry, waitForLinkCountry } from '@/imagery'
+import { placeNamesReady } from './namesReady'
 import { getShare, recordLookup, type Share } from '@/lib/backend'
+import { addressOf, bootPlace, homePath, pagePlace } from '@/lib/placePage'
+import { installHeadSync } from './head'
+import { engineRun, type EngineRun } from './engineRun'
 import { createLateShareGate } from './lateShare'
-import { passLinkOpts, sharedGeoItem, pickPreselect, readUrlTarget, type RunOpts } from './links'
+import { linkPlaceIn, passLinkOpts, sharedGeoItem, pickPreselect, readUrlTarget, type RunOpts } from './links'
+import { CATALOG_FAULT, COMPUTE_FAULT, PROGRESS_CATALOG, PROGRESS_DONE } from './messageRefs'
 import { isSettled, raceTimeout, settleWaitMs, sleep } from './timing'
 
 export type { RunOpts } from './links'
@@ -69,6 +86,18 @@ const SHARP_MAP_WAIT_MS = 1200
 const LOGO_MIN_MS = 650
 /** The three faces the first screens use; loading them explicitly makes fonts.ready wait for them (no fallback flash). */
 const FIRST_FONTS = ['500 16px "Instrument Sans Variable"', '400 16px "Martian Mono Variable"', 'italic 400 16px "Instrument Serif"']
+/**
+ * …and a script's own faces (src/styles/scripts.css), asked for with a letter of that script: their unicode-range
+ * would never be fetched for the space a bare load() measures, and the hero would swap fonts after boot. Keyed by
+ * script (faces added to the brand ones), or by language for one whose page sets every role in faces of its own
+ * (Vietnamese, its Latin letters too): that page waits for those instead of the brand faces, which it never draws (asked
+ * with its words, they would fetch their latin-ext files for its ă and đ).
+ */
+const SCRIPT_FONTS: Record<string, [font: string, text: string][]> = {
+  cyrillic: [['560 16px "Watched Cyrillic"', 'щ'], ['italic 400 16px "Watched Cyrillic Serif"', 'т']],
+  arabic: [['600 16px "Watched Arabic"', 'ب'], ['italic 400 16px "Watched Arabic Serif"', 'أ']],
+  vi: [['560 16px "Watched Vietnamese"', 'Việt'], ['italic 400 16px "Watched Vietnamese Serif"', 'Việt'], ['350 16px "Watched Vietnamese Mono"', 'VIỆT']],
+}
 /** Boot never waits longer than this for the faces (system fallbacks are fine on a very slow link). */
 const FONTS_CAP_MS = 4000
 /** Results never land sooner than this after a search (the readout needs a beat to read). */
@@ -104,21 +133,45 @@ const ARCHIVE_RETRY_MS = 8000
 
 // ───────────────────────────── boot ─────────────────────────────
 
-let catalogFailed = false
-const CATALOG_ERROR = 'Could not load the orbit catalog. Check your connection and try again.'
+/** Why the last catalog load failed (its cause, for the stats); undefined while none has. */
+let catalogFault: string | undefined
+/**
+ * With the catalog's notice up and nothing to re-run, the catalog is asked for again this long after the notice
+ * appeared, and whenever the browser says it is back online: a phone that opened the page with no signal gets its
+ * landing without finding the button. (The loader has already tried three times before the notice shows.)
+ */
+const CATALOG_RECHECK_MS = [6000, 20_000, 60_000]
+
+/** An error as the stats keep it: its name and message. */
+const causeOf = (e: unknown) => (e instanceof Error ? (isCatalogLoadError(e) ? e.message : `${e.name}: ${e.message}`) : String(e))
 
 /** Load the catalog in the background. A failure surfaces only when no report is running (that one reports it). */
 function startCatalog() {
-  catalogFailed = false
+  catalogFault = undefined
   loadCatalog().then(
     () => useApp.getState().setCatalogReady(true),
     (e: unknown) => {
       console.error(e)
-      catalogFailed = true
+      catalogFault = causeOf(e)
       const phase = useApp.getState().phase
-      if (phase === 'idle' || phase === 'locating') useApp.getState().setPhase('error', CATALOG_ERROR)
+      if (phase === 'idle' || phase === 'locating') showCatalogFault()
     },
   )
+}
+
+/** The catalog's notice in place of the landing (no search to re-run), and the quiet re-asks behind it. */
+function showCatalogFault() {
+  useApp.getState().setPhase('error', CATALOG_FAULT, catalogFault)
+  const again = () => void retryCatalog()
+  const timers = CATALOG_RECHECK_MS.map((ms) => setTimeout(again, ms))
+  addEventListener('online', again)
+  // Until the notice goes: the catalog arrived (retryCatalog shows the landing), or the visitor pressed Back.
+  const unsubscribe = useApp.subscribe((st) => {
+    if (st.phase === 'error') return
+    timers.forEach(clearTimeout)
+    removeEventListener('online', again)
+    unsubscribe()
+  })
 }
 
 let booted = false
@@ -129,18 +182,38 @@ export async function boot() {
   booted = true
   const bootStart = performance.now()
   mark('boot')
-  const target = readUrlTarget(location.search)
+  installHeadSync()
+  // A switch to a language with place names names a link's place on screen in it too, as opening the link there would.
+  waitBeforeSwitch((locale) => {
+    const place = useApp.getState().place
+    return place && needsLinkCountry(place, locale) ? waitForLinkCountry(place) : Promise.resolve()
+  })
+  const target = readUrlTarget(location.search, Date.now(), bootPlace())
   // A place link that carries `tl` opens the time-lapse over its results (ui/results/TimelapseEntry.tsx).
   if (target?.kind === 'q') useTimelapseUi.getState().request(timelapseParam(location.search))
   // Everything that can overlap does: the share lookup, the catalog, the globe's first light, the fonts.
   const shareP: Promise<Share | null> | null = target?.kind === 'share' ? getShare(target.id).catch(() => null) : null
   let shareSettled = false
   void shareP?.then(() => (shareSettled = true))
+  // The report this link opens. A plain link's is known now (a curated place shows its name in the reader's language;
+  // its English name stays the link's); a share's when its lookup answers.
+  let run: { place: Place; opts: RunOpts; share?: Share } | null = target?.kind === 'q' ? { place: linkPlaceIn(target.place, msgs(enPlaces)), opts: target.opts } : null
+  // Its search begins under the loading screen, once the globe's code is in (see the header) and while boot is still
+  // deciding what to open: a plain link's then, a share's when its lookup has answered too. A share that answers
+  // after the landing is up opens through adoptLateShare, with a search of its own.
+  let deciding = true
+  const beginAhead = (opened: { place: Place; opts: RunOpts }) => void globeCode.then(() => deciding && startAhead(opened.place, opened.opts))
+  if (run) beginAhead(run)
+  void shareP?.then((share) => share && deciding && beginAhead(shareRun(share)))
   // A deep link computes as soon as boot ends, so its engine and time-zone table load now (the landing
   // loads them at idle).
   if (target) {
     void ensureTz()
     void loadEngine().catch(() => undefined)
+    // Its report waits for the visitor's place names (runReport, src/imagery/exonyms.ts) and, for a link, the country
+    // its name has at its point: fetched now, beside the engine, they are in long before it starts.
+    const linked = target.kind === 'q' ? target.place : undefined
+    void prefetchExonyms().then(() => (linked && needsLinkCountry(linked) ? resolveLinkCountry(linked) : undefined))
   }
   startCatalog()
   const fonts = loadFirstFonts()
@@ -156,27 +229,29 @@ export async function boot() {
   const sharp = target ? Promise.race([waitFor(() => useApp.getState().dayMapSharp), sleep(SHARP_MAP_WAIT_MS)]) : undefined
 
   // Resolve the URL target while the boot log is still up.
-  let run: { place: Place; opts: RunOpts; share?: Share } | null = null
-  if (target?.kind === 'q') run = { place: target.place, opts: target.opts }
-  else if (shareP) {
+  if (!run && shareP) {
     const share = await raceTimeout(shareP, Math.max(SHARE_MIN_AFTER_LIGHT_MS, SHARE_CAP_MS - (performance.now() - bootStart)))
+    deciding = false
+    // The same place and options its search began with (shareRun keeps them per share), so runReport takes it over.
     if (share) run = shareRun(share)
     // Unknown, expired or invalid share (settled with null): the landing, with a clean address bar.
-    else if (shareSettled) history.replaceState(history.state, '', location.pathname)
+    else if (shareSettled) history.replaceState(history.state, '', homePath(location.pathname))
     // Still pending: the landing, keeping ?s= — it opens when it answers, if the landing is untouched.
     else adoptLateShare(shareP, bootStart)
   }
 
   if (run) {
     await sharp
+    // From here the search is runReport's: it takes over the one begun ahead, or starts it.
+    deciding = false
     mark(useApp.getState().dayMapSharp ? 'boot-run-sharp' : 'boot-run-unsharp')
     // Straight from boot to computing: runReport sets the phase, the curtain lifts onto the panel.
     if (run.share) useApp.getState().setShared(run.share)
     void runReport(run.place, run.opts)
     return
   }
-  if (catalogFailed) {
-    useApp.getState().setPhase('error', CATALOG_ERROR)
+  if (catalogFault !== undefined) {
+    showCatalogFault()
     return
   }
   mark('boot-landing')
@@ -184,11 +259,15 @@ export async function boot() {
   warmAfterLanding()
 }
 
-/** Once the landing's entrance is over: the report engine, its workers, the time-zone table and the hover names. */
+/**
+ * Once the landing's entrance is over: the report engine, its workers, the time-zone table, the hover names, and the
+ * visitor's place names where they are a chunk of their own (src/imagery/exonyms.ts: in long before a search shows any).
+ */
 function warmAfterLanding() {
   afterLandingEntrance(() => {
     void loadEngine().then(warmPassWorkers, () => undefined)
     void ensureTz()
+    void prefetchExonyms()
     loadNamesWhenIdle()
   })
 }
@@ -198,17 +277,33 @@ async function loadFirstFonts(): Promise<void> {
   const fonts = (document as Document & { fonts?: FontFaceSet }).fonts
   if (!fonts) return
   try {
-    await Promise.all(FIRST_FONTS.map((f) => fonts.load(f)))
+    const root = document.documentElement
+    const language = SCRIPT_FONTS[root.lang]
+    const own = language ?? SCRIPT_FONTS[root.getAttribute('data-script') ?? ''] ?? []
+    // With the page's own words (the landing's title is the hero line in the visitor's language), so a latin-ext face
+    // (Polish ł, Turkish ş) is fetched before the hero shows, not swapped in under its wipe. From the catalog, not
+    // document.title: on a place page the tab names the place instead (src/app/head.ts).
+    const words = `${msgs(enApp).documentTitle} `
+    await Promise.all([...(language ? [] : FIRST_FONTS).map((f) => fonts.load(f, words)), ...own.map(([f, text]) => fonts.load(f, text))])
     await fonts.ready
   } catch {
     /* system fallbacks */
   }
 }
 
-/** The report a share opens: its place, with the window centred on the pass when it is older than the default window. */
+/**
+ * The report a share opens: its place, with the window centred on the pass when it is older than the default window.
+ * One per share: a search begun ahead for it (startAhead) is recognised by these very objects.
+ */
+const shareRuns = new WeakMap<Share, { place: Place; opts: RunOpts; share: Share }>()
 function shareRun(share: Share): { place: Place; opts: RunOpts; share: Share } {
-  const place: Place = { label: share.placeLabel, lat: share.lat, lon: share.lon, source: 'url' }
-  return { place, opts: { ...passLinkOpts(share.tClosest ?? Date.now(), share.norad), geoItem: sharedGeoItem(share) }, share }
+  let opened = shareRuns.get(share)
+  if (!opened) {
+    const place: Place = { label: share.placeLabel, lat: share.lat, lon: share.lon, source: 'url' }
+    opened = { place, opts: { ...passLinkOpts(share.tClosest ?? Date.now(), share.norad), geoItem: sharedGeoItem(share) }, share }
+    shareRuns.set(share, opened)
+  }
+  return opened
 }
 
 /**
@@ -311,9 +406,9 @@ let catalogRetry: Promise<void> | null = null
  */
 function retryCatalog(): Promise<void> {
   catalogRetry ??= (async () => {
-    catalogFailed = false
     try {
       await loadCatalog()
+      catalogFault = undefined
       useApp.getState().setCatalogReady(true)
       if (useApp.getState().phase === 'error') {
         useApp.getState().setPhase('idle')
@@ -321,7 +416,7 @@ function retryCatalog(): Promise<void> {
       }
     } catch (e) {
       console.error(e)
-      catalogFailed = true
+      catalogFault = causeOf(e)
     } finally {
       catalogRetry = null
     }
@@ -329,15 +424,98 @@ function retryCatalog(): Promise<void> {
   return catalogRetry
 }
 
+/**
+ * Start the engine on `place` (a run nobody need be listening to yet: src/app/engineRun.ts). `now` is the window's
+ * end, fixed here so the readout's window and the report's are one. `after`: what to wait for first (a search from
+ * the landing starts in the task after the next frame, R2K3 below). The lead photo is the engine's own business
+ * with the photo cache, whoever is listening: its crop goes out the moment its scene is known.
+ */
+function startEngine(place: Place, opts: RunOpts, ctrl: AbortController, now: number, after?: () => Promise<void>): EngineRun<EngineReport> {
+  mark('engine-run')
+  const stopped = () => {
+    if (ctrl.signal.aborted) throw new DOMException('Aborted', 'AbortError')
+  }
+  return engineRun<EngineReport>(async (cb) => {
+    await after?.()
+    stopped()
+    const { computeReport } = await loadEngine()
+    stopped()
+    return computeReport(place, {
+      now,
+      geoItem: opts.geoItem,
+      signal: ctrl.signal,
+      onProgress: cb.onProgress,
+      // The archive answers ~2 s before the partial report: start the likely hero's crop now (Planetary
+      // Computer renders it on demand, 1–2.5 s cold), so it is decoded by the time results land. Sentinel-2's scenes
+      // come first, alone, the moment that archive answers: a clear one leads whatever Landsat has, so its crop
+      // starts then (the second call, with every scene, finds the same URL in flight: one request).
+      onArchive: (caps) => {
+        if (!ctrl.signal.aborted) void warmLikelyHero(caps, opts)
+      },
+      // R-M1: the week has no clear photo and the last clear look is found (usually before the first report):
+      // its photo will lead the panel, so it downloads now, while the camera flies.
+      onCover: (c) => {
+        if (!ctrl.signal.aborted && !leadsWithPass(opts)) void warmPhoto(c)
+      },
+      onPartial: cb.onPartial,
+      onUpdate: cb.onUpdate,
+    })
+  })
+}
+
+/**
+ * The globe's code has arrived (Main says so: src/app/Main.tsx). It is the last large download first light waits
+ * for, so from here a link's search no longer competes with it for the connection.
+ */
+let globeCodeIn: () => void = () => undefined
+const globeCode = new Promise<void>((resolve) => (globeCodeIn = resolve))
+export const noteGlobeCode = () => globeCodeIn()
+
+/**
+ * A link's search, begun before anything can show it (boot). runReport takes it over when it is asked for that very
+ * place and options; anything else it is asked for stops it. Its controller is not `inflight` until then: nothing on
+ * screen belongs to it yet.
+ */
+let ahead: { place: Place; opts: RunOpts; ctrl: AbortController; now: number; run: EngineRun<EngineReport> } | null = null
+
+function startAhead(place: Place, opts: RunOpts) {
+  dropAhead()
+  const ctrl = new AbortController()
+  const now = opts.now ?? Date.now()
+  // The lead photo's URL builders and loader, for the engine's onArchive (S4 in runReport).
+  void loadHeroTools().catch(() => undefined)
+  ahead = { place, opts, ctrl, now, run: startEngine(place, opts, ctrl, now) }
+}
+
+function takeAhead(place: Place, opts: RunOpts) {
+  const begun = ahead
+  ahead = null
+  if (begun && begun.place === place && begun.opts === opts && !begun.ctrl.signal.aborted) return begun
+  begun?.ctrl.abort()
+  return null
+}
+
+function dropAhead() {
+  ahead?.ctrl.abort()
+  ahead = null
+}
+
 export async function runReport(place: Place, opts: RunOpts = {}) {
+  // The place's name is on screen from the first frame of the search: in the visitor's language, never before it
+  // (src/imagery/exonyms.ts). Its table is in by now (the search, the pin and the link wait for it), unless a language's
+  // table is still on its way: then the search waits for it, rather than show a name that changes. A link's place is
+  // named in the country the offline list gives its name at its point (imagery resolveLinkCountry, begun at boot).
+  await placeNamesReady(place)
   mark('run-report')
   // The visitor's own search (or the late share itself, already answered): a pending share no longer opens.
   lateShare.cancel()
   // S4: the lead photo's crop goes out the moment its scene is known (onArchive, ~1–2 s from now): its URL builders and
   // loader (the results chunk) load now, alongside the archive search, not after it (measured: up to 0.8 s later).
   void loadHeroTools().catch(() => undefined)
+  // This very search, begun under the loading screen (a link): taken over as it stands. Any other is stopped.
+  const begun = takeAhead(place, opts)
   inflight?.abort()
-  const ctrl = new AbortController()
+  const ctrl = begun?.ctrl ?? new AbortController()
   inflight = ctrl
   lastRun = { place, opts }
   const s = useApp.getState()
@@ -346,9 +524,12 @@ export async function runReport(place: Place, opts: RunOpts = {}) {
   s.selectPass(undefined)
   s.setReport(undefined)
   s.setPlace(place)
-  const end = opts.now ?? Date.now()
+  const end = begun?.now ?? opts.now ?? Date.now()
   s.setPendingWindow([end - 7 * DAY, end])
-  s.setProgress({ stage: 'catalog', message: 'Loading orbital elements' })
+  // What a search begun ahead has said so far, with its times: the readout shows how long each step really took.
+  const said = begun?.run.history() ?? []
+  s.setProgressBefore(said.length ? said : undefined)
+  s.setProgress(said.length ? said[said.length - 1] : { stage: 'catalog', message: PROGRESS_CATALOG })
   // The camera flight this search starts is the first one with an id above this.
   const flightBefore = s.cameraFlight.id
   s.setPhase('computing')
@@ -499,28 +680,11 @@ export async function runReport(place: Place, opts: RunOpts = {}) {
     // throttled phone) runs in the first task after the next frame, so the submit task carries only the phase
     // flip, and the first frame of the landing's exit and the camera's flight paints without it. That task is
     // queued from the frame's first rAF callback, ahead of the panel's mount (Main sets panelReady from a later
-    // one), so the archive requests never wait on the panel.
-    await afterNextFrame()
-    if (inflight !== ctrl) return
-    const { computeReport } = await loadEngine()
-    if (inflight !== ctrl) return
-    const report = await computeReport(place, {
-      now: opts.now,
-      geoItem: opts.geoItem,
-      signal: ctrl.signal,
+    // one), so the archive requests never wait on the panel. A search begun ahead (a link's) is long past that
+    // start: it is listened to from here, and hands over the partial report it has, if the final one is not in yet.
+    const run = begun?.run ?? startEngine(place, opts, ctrl, end, afterNextFrame)
+    run.attach({
       onProgress: progress.write,
-      // The archive answers ~2 s before the partial report: start the likely hero's crop now (Planetary
-      // Computer renders it on demand, 1–2.5 s cold), so it is decoded by the time results land. Sentinel-2's scenes
-      // come first, alone, the moment that archive answers: a clear one leads whatever Landsat has, so its crop
-      // starts then (the second call, with every scene, finds the same URL in flight: one request).
-      onArchive: (caps) => {
-        if (inflight === ctrl) void warmLikelyHero(caps, opts)
-      },
-      // R-M1: the week has no clear photo and the last clear look is found (usually before the first report):
-      // its photo will lead the panel, so it downloads now, while the camera flies.
-      onCover: (c) => {
-        if (inflight === ctrl && !leadsWithPass(opts)) void warmPhoto(c)
-      },
       onPartial: (r) => {
         if (inflight !== ctrl) return
         partialReport = r
@@ -536,22 +700,25 @@ export async function runReport(place: Place, opts: RunOpts = {}) {
         if (shown && updateTimer === undefined) updateTimer = setTimeout(flushUpdate, UPDATE_BATCH_MS)
       },
     })
+    const report = await run.done
     if (inflight !== ctrl) return
     // A report needs the catalog: if the boot-time load had failed, this one succeeded (the HUD re-reads it).
     if (!useApp.getState().catalogReady) useApp.getState().setCatalogReady(true)
-    finalReport = report
+    // The final report, or a background patch that is in already (a search begun ahead can be that far along).
+    const newest = run.latest() ?? report
+    finalReport = newest
     onNewer?.()
-    void prewarmModel(report)
+    void prewarmModel(newest)
     if (firstShow) {
       await firstShow
       // The final report after a partial one (a clear cover may have arrived with it) goes through the same
       // path as the background patches: after the results' entrance, ready (model built, new cover decoded),
       // then swapped in place; a newer patch supersedes it.
       if (updateTimer === undefined) flushUpdate()
-    } else await showFirst(report)
+    } else await showFirst(newest)
     if (inflight !== ctrl) return
     progress.cancel()
-    useApp.getState().setProgress({ stage: 'done', message: 'Report ready' })
+    useApp.getState().setProgress({ stage: 'done', message: PROGRESS_DONE })
     // Deep links never idle on the landing: fetch the hover names after the results entrance instead.
     afterLandingEntrance(loadNamesWhenIdle)
     if (report.archiveFailed) scheduleArchiveRetry(place, opts, ctrl)
@@ -559,9 +726,10 @@ export async function runReport(place: Place, opts: RunOpts = {}) {
     progress.cancel()
     if (ctrl.signal.aborted) return
     console.error(e)
-    // The place stays in the store, so "Try again" needs no input. Say what actually failed: without a
-    // catalog no pass can be computed (the HUD says "catalog unavailable" too).
-    useApp.getState().setPhase('error', currentCatalog() ? 'Something went wrong computing passes for this place. Try again in a moment.' : CATALOG_ERROR)
+    // The place stays in the store, so "Try again" needs no input. Say what actually failed: the catalog only
+    // when its own load did (the HUD says "catalog unavailable" too). Anything else that fails while the catalog
+    // is still on its way (the engine's chunk, a worker) is not the catalog's fault and not the connection's.
+    useApp.getState().setPhase('error', isCatalogLoadError(e) ? CATALOG_FAULT : COMPUTE_FAULT, causeOf(e))
   }
 }
 
@@ -800,28 +968,40 @@ function waitForCamera(started: number, flightBefore: number, signal: AbortSigna
   })
 }
 
+/**
+ * The results panel's code could not be loaded (Main's chunk request, after its retries): the search has nowhere to
+ * show itself, so it ends in the fault notice instead of a globe with nothing beside it. The place stays in the
+ * store, so "Try again" runs it again, and the panel's chunk is asked for anew as the phase turns to computing.
+ */
+export function failPanel(cause: unknown) {
+  const st = useApp.getState()
+  if (st.phase !== 'computing' && st.phase !== 'results') return
+  dropAhead()
+  inflight?.abort()
+  inflight = null
+  console.error(cause)
+  st.setPhase('error', COMPUTE_FAULT, `results chunk: ${causeOf(cause)}`)
+}
+
 export function resetToLanding() {
+  dropAhead()
   inflight?.abort()
   inflight = null
   useApp.getState().reset()
   // history.state is kept: it carries the back stack's stamp for this entry (src/lib/backStack.ts).
-  history.replaceState(history.state, '', location.pathname)
+  history.replaceState(history.state, '', homePath(location.pathname))
 }
 
 /** Address-bar writes so far: a deferred write is skipped when a newer one has happened since (R2K3). */
 let urlWrites = 0
 
 /**
- * Address-bar state. Coordinates are rounded to 3 decimals (~110 m): people copy the address bar far more
- * often than they press Share, and it must not leak a precise location (the share card promises ~1 km).
+ * Address-bar state (src/lib/placePage.ts addressOf): `?q=<lat>,<lon>&n=<label>`, the coordinates rounded to ~110 m
+ * and a curated place named in English, or a place page's own path while its place is the one on screen.
  */
 export function writeUrl(place: Place, passId?: string) {
   urlWrites++
-  const p = new URLSearchParams()
-  p.set('q', `${place.lat.toFixed(3)},${place.lon.toFixed(3)}`)
-  p.set('n', place.label)
-  if (passId) p.set('p', passId)
-  history.replaceState(history.state, '', `${location.pathname}?${p.toString()}`)
+  history.replaceState(history.state, '', addressOf(place, passId, pagePlace(), location.pathname))
 }
 
 // ───────────────────────────── helpers ─────────────────────────────

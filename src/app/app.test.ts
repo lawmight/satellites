@@ -1,6 +1,13 @@
-import { describe, expect, it } from 'vitest'
-import type { Pass } from '@/types'
-import { passLinkOpts, pickPreselect, readUrlTarget } from './links'
+import { afterEach, describe, expect, it } from 'vitest'
+import enPlaces from '@/i18n/en/places'
+import { msgs, setBundleForTests } from '@/i18n/runtime'
+import { displayLabel } from '@/imagery/geocode'
+import type { PagePlace } from '@/lib/placePage'
+import type { Pass, Place } from '@/types'
+import { localizedPlace } from '@/ui/landing/curated'
+import { EXAMPLE_PLACES } from '@/ui/landing/places'
+import { headFor } from './head'
+import { linkPlaceIn, passLinkOpts, pickPreselect, placeSearch, readUrlTarget } from './links'
 import { isSettled, raceTimeout, settleWaitMs } from './timing'
 
 const DAY = 86_400_000
@@ -56,11 +63,79 @@ describe('readUrlTarget', () => {
     expect(target?.kind === 'q' && target.opts).toEqual({ now: NOW, selectNorad: 60989, selectNear: t })
   })
 
+  it('opens a place page on the place it was built for, unless the link names something else', () => {
+    const page: PagePlace = { path: '/place/paris', label: 'Paris', sublabel: 'Île-de-France, France', lat: 48.8566, lon: 2.3522, cc: 'fr' }
+    const place = { label: 'Paris', sublabel: 'Île-de-France, France', lat: 48.8566, lon: 2.3522, countryCode: 'fr', source: 'url' }
+    expect(readUrlTarget('', NOW, page)).toEqual({ kind: 'q', place, opts: { selectPassId: undefined } })
+    expect(readUrlTarget('?p=60989-29892501&utm_source=x', NOW, page)).toEqual({ kind: 'q', place, opts: { selectPassId: '60989-29892501' } })
+    expect(readUrlTarget('?s=abcd2345', NOW, page)).toEqual({ kind: 'share', id: 'abcd2345' })
+    expect(readUrlTarget('?q=43.47,-80.54&n=Waterloo', NOW, page)).toMatchObject({ kind: 'q', place: { label: 'Waterloo' } })
+    expect(readUrlTarget('?sandbox=globe', NOW, page)).toBeNull()
+  })
+
+  it('opens a landmark\'s page as a landmark, which a language names as one (Nhà Trắng, not a town\'s name)', () => {
+    const house: PagePlace = { path: '/place/white-house', label: 'White House', sublabel: 'Washington, D.C., United States', lat: 38.8977, lon: -77.0365, cc: 'us', kind: 'feature' }
+    const opened = readUrlTarget('', NOW, house)
+    expect(opened).toMatchObject({ kind: 'q', place: { label: 'White House', countryCode: 'us', kind: 'feature' } })
+    const city = readUrlTarget('', NOW, { path: '/place/paris', label: 'Paris', lat: 48.8566, lon: 2.3522, cc: 'fr' })
+    expect(city).not.toHaveProperty('place.kind')
+    try {
+      setBundleForTests('vi', { exonyms: { names: 'US:^White House=Nhà Trắng' } })
+      expect(opened?.kind === 'q' && displayLabel(opened.place)).toBe('Nhà Trắng')
+    } finally {
+      setBundleForTests('en', null)
+    }
+  })
+
   it('falls back to the pass id when t or norad is missing or invalid', () => {
     for (const bad of ['&norad=60989', `&t=${NOW - DAY}`, '&norad=60989&t=-5', '&norad=60989&t=abc', '&norad=0&t=1793549661025', '&norad=1.5&t=1793549661025', '&norad=60989&t=', '&norad=x&t=1793549661025']) {
       const target = readUrlTarget(`?q=43.47,-80.54&n=Waterloo&p=60989-29892501${bad}`, NOW)
       expect(target?.kind === 'q' && target.opts, bad).toEqual({ selectPassId: '60989-29892501' })
     }
+  })
+})
+
+describe('a place link in any language', () => {
+  afterEach(() => setBundleForTests('en', null))
+  const giza = EXAMPLE_PLACES.find((p) => p.label === 'Pyramids of Giza')!
+  const FRENCH = { places: { ...enPlaces, giza: { chip: 'Gizeh', label: 'Pyramides de Gizeh', sublabel: 'Gizeh, Égypte' } } }
+  const opened = (search: string) => {
+    const t = readUrlTarget(`?${search}`, NOW)
+    return t?.kind === 'q' ? linkPlaceIn(t.place, msgs(enPlaces)) : undefined
+  }
+
+  it('writes what the address bar always held', () => {
+    expect(placeSearch({ label: 'Waterloo', lat: 43.47234, lon: -80.54491, source: 'search' }, '60989-29892501')).toBe('q=43.472%2C-80.545&n=Waterloo&p=60989-29892501')
+    expect(placeSearch(giza)).toBe('q=29.979%2C31.134&n=Pyramids+of+Giza')
+  })
+
+  it("names a curated place in English whatever language it was shown in, and shows it in the reader's", () => {
+    setBundleForTests('fr', FRENCH)
+    const shown = localizedPlace(giza)
+    expect(shown.label).toBe('Pyramides de Gizeh')
+    const search = placeSearch(shown)
+    expect(search).toBe(placeSearch(giza))
+    // A French reader sees it in French, still a link's place (what the stats record does not change)…
+    const french = opened(search)
+    expect(french).toEqual({ label: 'Pyramides de Gizeh', canonicalLabel: 'Pyramids of Giza', lat: 29.979, lon: 31.134, source: 'url' })
+    // …and the next address-bar write is the same link.
+    expect(placeSearch(french!)).toBe(search)
+    // An English reader gets exactly the place a link always gave.
+    setBundleForTests('en', null)
+    expect(opened(search)).toEqual({ label: 'Pyramids of Giza', lat: 29.979, lon: 31.134, source: 'url' })
+  })
+
+  it('leaves every other link as it came', () => {
+    setBundleForTests('fr', FRENCH)
+    // The curated name somewhere else, or another name at the curated spot.
+    expect(opened('q=48.858,2.294&n=Pyramids+of+Giza')?.label).toBe('Pyramids of Giza')
+    expect(opened('q=29.979,31.134&n=Giza')?.label).toBe('Giza')
+    // A translation that lacks the place shows the English name.
+    setBundleForTests('fr', { places: { ...enPlaces, giza: undefined } } as unknown as Record<string, object>)
+    expect(opened('q=29.979,31.134&n=Pyramids+of+Giza')?.label).toBe('Pyramids of Giza')
+    // Only a link's place: a geocoded search keeps its own name.
+    const typed: Place = { label: 'Pyramids of Giza', lat: 29.979, lon: 31.134, source: 'search' }
+    expect(linkPlaceIn(typed, FRENCH.places)).toBe(typed)
   })
 })
 
@@ -97,5 +172,66 @@ describe('first results paint (R-M1)', () => {
     // Due too late (beyond the grace), or unknown: the race.
     expect(settleWaitMs(1000, 1500, 600, 4000)).toBe(1500)
     expect(settleWaitMs(1000, 1500, 600)).toBe(1500)
+  })
+})
+
+describe('headFor: the tab title and the canonical link', () => {
+  const page: PagePlace = { path: '/place/paris', label: 'Paris', lat: 48.8566, lon: 2.3522 }
+  const paris = { label: 'Paris', lat: 48.8566, lon: 2.3522 }
+  const tokyo = { label: 'Tokyo', lat: 35.6812, lon: 139.7671 }
+  const EN = { home: 'Watched · See every satellite that passed over you this week', english: true }
+  const DE = { home: 'Watched · Etwas hat dich diese Woche beobachtet', english: false }
+  const HOME = { title: EN.home, canonical: '/' }
+
+  it('names the place from the moment its search starts', () => {
+    for (const phase of ['computing', 'results', 'error'] as const) {
+      expect(headFor(phase, tokyo, undefined, EN)).toEqual({ title: 'Tokyo: this week’s satellite images and passes · Watched', canonical: '/' })
+    }
+  })
+
+  it('is the landing\'s everywhere else', () => {
+    expect(headFor('idle', undefined, undefined, EN)).toEqual(HOME)
+    expect(headFor('locating', undefined, page, EN)).toEqual(HOME)
+    expect(headFor('idle', paris, page, EN)).toEqual(HOME) // a place left in the store is not on screen
+    expect(headFor('error', undefined, undefined, EN)).toEqual(HOME) // the catalog failed: no place
+    expect(headFor('boot', undefined, undefined, EN)).toEqual(HOME)
+  })
+
+  it('calls a place page canonical only while its own place is on screen', () => {
+    expect(headFor('results', paris, page, EN).canonical).toBe('/place/paris')
+    expect(headFor('results', tokyo, page, EN).canonical).toBe('/')
+    expect(headFor('results', { ...paris, lat: 48.85 }, page, EN).canonical).toBe('/') // another Paris, or another spot in it
+    expect(headFor('results', paris, undefined, EN).canonical).toBe('/')
+  })
+
+  it('keeps a place page\'s own head while the app boots on it', () => {
+    expect(headFor('boot', undefined, page, EN, page)).toEqual({ title: 'Paris: this week’s satellite images and passes · Watched', canonical: '/place/paris' })
+    // A ?q= link opened on a place page's address asks for another place: the landing's head until its search starts.
+    expect(headFor('boot', undefined, page, EN, undefined)).toEqual(HOME)
+  })
+
+  it('speaks the page\'s language: the landing\'s own title, and a place by its name alone', () => {
+    expect(headFor('idle', undefined, undefined, DE)).toEqual({ title: DE.home, canonical: '/' })
+    expect(headFor('results', tokyo, undefined, DE)).toEqual({ title: 'Tokyo · Watched', canonical: '/' })
+    expect(headFor('boot', undefined, page, DE, page)).toEqual({ title: 'Paris · Watched', canonical: '/place/paris' })
+  })
+
+  it('names a place as the page shows it in another language (München, as the headline says it)', () => {
+    const munich = { label: 'Munich', lat: 48.137, lon: 11.575 }
+    const name = (p: { label: string }) => (p.label === 'Munich' ? 'München' : p.label)
+    expect(headFor('results', munich, undefined, { ...DE, name }).title).toBe('München · Watched')
+    expect(headFor('results', munich, undefined, { ...EN, name }).title).toBe('Munich: this week’s satellite images and passes · Watched')
+  })
+
+  it('leaves the tab\'s title as it is while the name the page will show is not known yet', () => {
+    const page = { ...DE, name: () => undefined }
+    expect(headFor('computing', tokyo, undefined, page)).toEqual({ title: undefined, canonical: '/' })
+    expect(headFor('idle', undefined, undefined, page)).toEqual({ title: DE.home, canonical: '/' })
+  })
+
+  it('knows a place page\'s place under the name another language gives it', () => {
+    const giza: PagePlace = { path: '/place/pyramids-of-giza', label: 'Pyramids of Giza', lat: 29.979, lon: 31.134 }
+    const shown = { label: 'Pyramides de Gizeh', canonicalLabel: 'Pyramids of Giza', lat: 29.979, lon: 31.134 }
+    expect(headFor('results', shown, giza, { home: 'x', english: false })).toEqual({ title: 'Pyramides de Gizeh · Watched', canonical: '/place/pyramids-of-giza' })
   })
 })

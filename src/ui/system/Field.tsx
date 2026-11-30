@@ -8,7 +8,7 @@
  * `input` and `selectionchange` only. (A hidden mirror span is kept as the fallback for a proportional
  * font, should a caller ever restyle the input.) The caret inverts the glyph beneath it
  * (mix-blend-mode: difference), stays solid while you type, hides while a range is selected, and does
- * not blink under reduced motion.
+ * not blink under reduced motion. Right to left the native caret shows instead (Field.module.css says why).
  *
  *   <Field label="01 / Place" placeholder="Search a place" leading={<Glyph name="search" />}
  *          trailing={<Kbd>/</Kbd>} busy={searching} />
@@ -27,6 +27,9 @@ import {
   type InputHTMLAttributes,
   type ReactNode,
 } from 'react'
+import { LOCALE_INFO } from '../../../api/_lib/i18n/locales'
+import { queryDir } from '@/i18n/bidi'
+import { useLocale } from '@/i18n/runtime'
 import { cx } from './primitives'
 import s from './Field.module.css'
 
@@ -100,6 +103,9 @@ export const Field = forwardRef<HTMLInputElement, FieldProps>(function Field(
   const boxW = useRef(0)
   const raf = useRef(0)
   const [focused, setFocused] = useState(false)
+  // Right to left, what is typed reads in its own direction (queryDir): a coordinate pair typed on an Arabic page
+  // read «23.500 ,12.500». Left to right nothing changes: the block caret's arithmetic assumes a left-to-right line.
+  const rtlPage = LOCALE_INFO[useLocale()].dir === 'rtl'
   useImperativeHandle(ref, () => inputRef.current as HTMLInputElement, [])
 
   const measureCell = useCallback(() => {
@@ -245,6 +251,7 @@ export const Field = forwardRef<HTMLInputElement, FieldProps>(function Field(
             autoCorrect="off"
             autoCapitalize="off"
             spellCheck={false}
+            dir={rtlPage ? queryDir(String(rest.value ?? '')) : undefined}
             onFocus={(e) => {
               setFocused(true)
               onFocus?.(e)

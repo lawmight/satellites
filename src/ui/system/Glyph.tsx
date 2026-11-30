@@ -1,6 +1,10 @@
 /**
  * Custom 1px-stroke marks. The ONLY icon set in the product (see docs/DESIGN.md §1, §2).
  * Drawn on a 16×16 grid with crisp 0.5px offsets so 1px strokes land on pixels.
+ *
+ * The left and right arrows point along the reading (go, open, back): in a right-to-left page they mirror
+ * (`data-reading`, base.css). A time axis or a sequence that runs left to right in every language draws its
+ * own chevrons, so nothing here has to opt out.
  */
 import type { SatCategory } from '@/types'
 
@@ -24,6 +28,7 @@ export type GlyphName =
   | 'share'
   | 'download'
   | 'search'
+  | 'cup' // a cup with steam: the maker's Buy Me a Coffee page
 
 interface Props {
   name: GlyphName
@@ -119,6 +124,9 @@ export function Glyph({ name, size = 16, color = 'currentColor', className, titl
     case 'download':
       body = <path d="M8 2.5v8M5 7.5l3 3 3-3M3.5 13.5h9" {...s} />
       break
+    case 'cup':
+      body = <path d="M2.5 7.5h9v2a4 4 0 0 1-4 4h-1a4 4 0 0 1-4-4zM11.5 8.5h1a1.5 1.5 0 0 1 0 3h-1.25M5.5 2.5v2.5M8.5 2.5v2.5" {...s} />
+      break
     case 'search':
       body = (
         <>
@@ -137,6 +145,7 @@ export function Glyph({ name, size = 16, color = 'currentColor', className, titl
       aria-hidden={title ? undefined : true}
       role={title ? 'img' : undefined}
       shapeRendering="geometricPrecision"
+      data-reading={name === 'arrow-right' || name === 'arrow-left' ? '' : undefined}
     >
       {title ? <title>{title}</title> : null}
       {body}

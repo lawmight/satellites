@@ -1,12 +1,15 @@
 /**
  * In-app event telemetry: a small queue that batches events and sends them to the same-origin relay
- * (`/api/e`, which forwards them to the `log_events` RPC with the visitor's country from the host's edge: Vercel's or Cloudflare's header).
+ * (`/api/e`, which forwards them to the `log_events` RPC with the visitor's country from Cloudflare's edge header).
  *
  * Privacy (README, About page):
  *  - No cookies, nothing persistent: the session id is random per TAB, in sessionStorage.
  *  - Never coordinates: a search is a city-level label ("Waterloo, Ontario, Canada") and its 0.1° (~10 km) cell.
- *  - Never an IP (the relay reads only Vercel's derived country header), never a full referrer (host only).
+ *  - Never an IP (the relay reads only the country Cloudflare's edge derives from it), never a full referrer (host only).
  *  - Error messages lose URLs and decimal numbers before they leave the browser (the server masks them again).
+ *  - Each batch says what the tab is (`ctx`): its device class, UTM tags, referrer host, the app's version, the
+ *    language the app is showing (one of its locale codes), and the browser's first language, without its region
+ *    ('pt', not 'pt-BR'), so the admin page counts tabs per language and sees the languages the app lacks.
  *
  * Off (nothing is queued or sent) under automation (`navigator.webdriver`), on dev builds, on any host but the
  * production ones (previews and local builds write nothing), and for the rest of the tab once a page was opened
@@ -31,9 +34,17 @@ export type EventType =
   | 'share_action'
   | 'timelapse_open'
   | 'timelapse_share'
+  | 'support_click'
   | 'error'
   | 'vitals'
 
+/**
+ * Which place's Buy Me a Coffee link was pressed (src/ui/results/Colophon.tsx): the results' bar, the share sheet's
+ * foot, the row closing the results, About's credit, the time-lapse's video, the landing (0029); the line under
+ * About's intro (0030). 0030 also allows 'computing', the computing screen's line, taken out on 2026-11-24 (owner): the
+ * admin page still names the presses it had.
+ */
+export type SupportFrom = 'bar' | 'share' | 'results' | 'about' | 'timelapse' | 'landing' | 'about_top'
 export type ShareAction = 'x' | 'copy_link' | 'copy_image' | 'save_png' | 'native'
 /** Where a share sheet was opened from: the headline's Share, the lead photo's caption, the photo viewer, the pass view. */
 export type ShareFrom = 'headline' | 'hero' | 'viewer' | 'pass'
@@ -47,28 +58,37 @@ interface Queued {
 
 export interface TelemetryEnv {
   webdriver?: boolean
+  /** navigator.userAgent: a crawler that runs the app says who it is here */
+  userAgent?: string
   dev?: boolean
   hostname?: string
   search?: string
   /** `?noanalytics=1` was seen earlier in this tab (sessionStorage, written at boot) */
   optedOut?: boolean
-  /** Build-time VITE_TELEMETRY_E2E=1 (end-to-end checks of a local build only; never set on Vercel): ignore webdriver + host. */
+  /** Build-time VITE_TELEMETRY_E2E=1 (end-to-end checks of a local build only; never set for a deployed build): ignore webdriver + host. */
   e2e?: boolean
 }
 
 // ── Opt-outs ────────────────────────────────────────────────────────────────────────────────
 
-/** Only the production site counts: Vercel previews and local builds never write into the stats. */
+/** Only the production site counts: previews and local builds never write into the stats. */
 export const PRODUCTION_HOSTS: readonly string[] = ['www.watched.earth', 'watched.earth']
 export const OPT_OUT_KEY = 'watched.noanalytics'
 export const OPT_OUT_RE = /[?&]noanalytics=1(?:&|$)/
+
+/**
+ * Crawlers and page testers that run the app, by the name they give themselves: search engines render every place
+ * page (src/lib/placePage.ts), and each rendering would count as a visit and a search. "bot" only before `/`, `;` or
+ * `)`, as in "Googlebot/2.1": a phone maker's name ends in those letters.
+ */
+export const CRAWLER_RE = /bot[/;)]|spider|crawl|slurp|headlesschrome|lighthouse|inspectiontool|googleother|facebookexternalhit/i
 
 /** False for bots, dev builds, non-production hosts, and tabs opened with `?noanalytics=1`. */
 export function telemetryAllowed(env: TelemetryEnv = currentEnv()): boolean {
   if (env.dev) return false
   if (env.optedOut || OPT_OUT_RE.test(env.search ?? '')) return false // `search`: for tests and callers without a boot record
   if (env.e2e) return true
-  if (env.webdriver) return false
+  if (env.webdriver || CRAWLER_RE.test(env.userAgent ?? '')) return false
   return !!env.hostname && PRODUCTION_HOSTS.includes(env.hostname.toLowerCase())
 }
 
@@ -76,6 +96,7 @@ function currentEnv(): TelemetryEnv {
   if (typeof window === 'undefined') return { webdriver: true }
   return {
     webdriver: typeof navigator !== 'undefined' && navigator.webdriver === true,
+    userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : undefined,
     dev: !!import.meta.env?.DEV,
     hostname: location.hostname,
     optedOut: !!arrival?.optedOut || readOptOut(),
@@ -163,6 +184,21 @@ export function referrerHost(referrer: string, ownHost: string): string | undefi
   }
 }
 
+/** Codes some Android browsers still send for three languages (Java's old ones), as the app's matcher reads 'in'. */
+const OLD_LANGUAGE_CODES: Record<string, string> = { in: 'id', iw: 'he', ji: 'yi' }
+
+/**
+ * The browser's first language as its primary subtag, lowercase: 'hi' for hi-IN, 'zh' for zh-TW, 'fil' for fil-PH.
+ * Any language, not only the app's: the admin page compares it with the ones the app speaks (migration 0028, which
+ * keeps exactly 2-3 lowercase letters). Only the first: when a later one is a language the app speaks, the app shows
+ * that one, and the tab's `lang` says so. Undefined when there is none or it is not a language code ('x-klingon', '*').
+ */
+export function browserLanguage(tags: readonly string[] | undefined): string | undefined {
+  const first = typeof tags?.[0] === 'string' ? tags[0].trim().toLowerCase().split(/[-_]/)[0] : ''
+  const code = OLD_LANGUAGE_CODES[first] ?? first
+  return /^[a-z]{2,3}$/.test(code) ? code : undefined
+}
+
 /** utm_source / utm_medium / utm_campaign, clipped. */
 export function utmOf(search: string): Record<string, string> {
   const out: Record<string, string> = {}
@@ -236,6 +272,7 @@ let timer: ReturnType<typeof setTimeout> | undefined
 let enricher: Enricher | undefined
 let sender: Sender = defaultSender
 let ctxCache: Record<string, string> | undefined
+let language: (() => string) | undefined
 /** Captured at boot (src/app/telemetryDeps.ts): the referrer and query the visit arrived with, before any
  *  redirect (/s/<id> → /?s=<id>) or URL rewrite lost them. */
 let arrival: { referrer: string; search: string; optedOut?: boolean } | undefined
@@ -278,8 +315,29 @@ export function setEnricher(fn: Enricher | undefined): void {
   enricher = fn
 }
 
+/**
+ * The language the app is showing (src/i18n/runtime `currentLocale`, handed in by src/app/telemetry.ts: this module
+ * imports nothing). Read at every send, not cached with the rest of the context, so a switch in the language menu
+ * reaches the tab's stats with its next batch: the database keeps the tab's latest (migration 0027).
+ */
+export function setLanguage(fn: (() => string) | undefined): void {
+  language = fn
+}
+
+/** Device, UTM tags, referrer, version and the browser's language (fixed for the tab, worked out once), and the
+ *  language the app shows as it is now. */
 function context(): Record<string, string> {
-  if (ctxCache) return ctxCache
+  const ctx = (ctxCache ??= baseContext())
+  let lang: string | undefined
+  try {
+    lang = language?.()
+  } catch {
+    /* no language: the batch goes without one */
+  }
+  return lang ? { ...ctx, lang } : ctx
+}
+
+function baseContext(): Record<string, string> {
   const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches
   const ctx: Record<string, string> = {
     device: deviceClass(innerWidth, innerHeight, coarse),
@@ -289,7 +347,9 @@ function context(): Record<string, string> {
   if (ref) ctx.ref = ref
   const v = appVersion(typeof document === 'undefined' ? undefined : document)
   if (v) ctx.v = v
-  return (ctxCache = ctx)
+  const bl = browserLanguage(navigator.languages?.length ? navigator.languages : [navigator.language])
+  if (bl) ctx.browser_lang = bl
+  return ctx
 }
 
 /**
@@ -363,6 +423,7 @@ export function _testing(opts: { allowed?: boolean; sender?: Sender; ctx?: Recor
   sid = opts.sid
   queue = []
   enricher = undefined
+  language = undefined
   if (timer !== undefined) clearTimeout(timer)
   timer = undefined
   return { queue: () => queue }

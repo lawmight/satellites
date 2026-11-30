@@ -5,16 +5,17 @@
  *  - window errors, and a few web vitals sent once when the tab is hidden (from a quarter of tabs: VITALS_SAMPLE).
  *
  * One `results` event per search (when it first shows): the admin page reads it. There is no `results_final` any more
- * (nothing read it, and it doubled the rows of every search; the database's free tier is 500 MB).
+ * (nothing read it, and it doubled the rows of every search; the database's free tier is 500 MB). From a quarter of
+ * tabs it also says where the wait went (searchLegs).
  * The share sheet reports its own open and actions (one-line `track` calls in src/ui/share/ShareSheet.tsx),
  * because its desktop dialog doesn't set the overlay attribute.
  *
- * Loaded by src/main.tsx after first paint (idle), like Vercel Analytics. Everything that leaves the browser
+ * Loaded by src/main.tsx after first paint (idle). Everything that leaves the browser
  * is coarsened in src/lib/telemetry.ts (city-level labels, 0.1° cells, no URLs or coordinates in messages).
  */
 import type { AppState } from '@/state/store'
-import type { Report } from '@/types'
-import { cellOf, flush, regionLabel, scrubMessage, setArrival, setEnricher, startTelemetry, track, type Props } from '@/lib/telemetry'
+import type { MessageRef, Report } from '@/types'
+import { cellOf, flush, regionLabel, scrubMessage, setArrival, setEnricher, setLanguage, startTelemetry, track, type Props } from '@/lib/telemetry'
 import type * as Deps from './telemetryDeps'
 
 /** Handed in by src/main.tsx (src/app/telemetryDeps.ts): this chunk imports no app module itself, so adding it
@@ -63,6 +64,52 @@ function lastMark(name: string): number | undefined {
   }
 }
 
+/**
+ * Share of tabs whose `results` events say where the wait went. The admin page shows each leg's median and 90th
+ * percentile, which a quarter of ~100 000 daily searches gives as well as all of them, for a quarter of the bytes.
+ */
+const LEGS_SAMPLE = 0.25
+
+/**
+ * Where a search's wait went, in ms, for its `results` event. The total alone (`ms`: median 2.8 s, 2026-11-27) could
+ * not say what to make faster: the archives, this device's own work, or the pauses the arrival is timed to.
+ *
+ * The four `t_` legs are the controller's waits in the order it makes them (showFirst), so they add up to `ms`:
+ *   t_report   until a report was in hand (the archive search and the pass search; 0 when a link's search, begun
+ *              under the loading screen, already had one)
+ *   t_camera   then for the readout's dwell and the camera's flight (1.8 s after the search at least)
+ *   t_settle   then for the final report and the clear cover (the weather checks' budget)
+ *   t_hero     then for the lead photo to be downloaded, toned and decoded
+ * The three `e_` are the engine's own clocks, each from its start: the orbit catalog's arrival (0 once it is loaded),
+ * the pass search, the archive's answer. `ahead`: how long before the search was on screen its engine had started
+ * (a link's). A leg whose mark is missing is left out; nothing here names a place.
+ *
+ * `markAt(name)`: when the controller last set its mark `overflight:<name>`. `t0`: when this search began on screen.
+ */
+export function searchLegs(t0: number, markAt: (name: string) => number | undefined, timings?: { catalogMs?: number; passesMs?: number; archiveMs?: number }): Props {
+  const ms = (v: number | undefined) => (v === undefined || !Number.isFinite(v) ? undefined : Math.min(600_000, Math.max(0, Math.round(v))))
+  /** This search's mark: one set before it began belongs to an earlier search. */
+  const own = (name: string) => {
+    const t = markAt(name)
+    return t !== undefined && t >= t0 ? t : undefined
+  }
+  const between = (a: number | undefined, b: number | undefined) => (a === undefined || b === undefined ? undefined : ms(b - a))
+  const report = own('partial-report') ?? own('final-report')
+  const camera = own('camera-window')
+  const settled = own('report-settled') ?? own('report-unsettled')
+  const begun = markAt('engine-run')
+  return {
+    t_report: between(t0, report),
+    t_camera: between(report, camera),
+    t_settle: between(camera, settled),
+    t_hero: between(settled, own('hero-ready')),
+    e_catalog: ms(timings?.catalogMs),
+    e_passes: ms(timings?.passesMs),
+    e_archive: ms(timings?.archiveMs),
+    ahead: begun !== undefined && begun < t0 ? ms(t0 - begun) : undefined,
+  }
+}
+
 function passProps(st: AppState): Props {
   const pass = st.report?.passes.find((p) => p.id === st.selectedPassId)
   if (!pass) return {}
@@ -70,12 +117,28 @@ function passProps(st: AppState): Props {
   return { norad: pass.norad, verdict: pass.verdict, collection: cap?.collection }
 }
 
+/**
+ * A fault notice as the stats keep it: the sentence the visitor read, in English whatever language they read it in
+ * (`english`: telemetryDeps.englishOf; an unknown ref logs its id), then what failed in brackets. The sentence
+ * alone could not tell a dropped connection from a server error or a broken file (2026-11-18: 187 tabs said "Could
+ * not load the orbit catalog" in two hours, and nothing recorded why).
+ */
+export function phaseErrorMsg(st: Pick<AppState, 'error' | 'errorCause'>, english: (ref: MessageRef) => string | undefined): string | undefined {
+  const said = st.error ? (english(st.error) ?? st.error.id) : 'error'
+  // The cause is scrubbed on its own first: a masked URL would otherwise swallow the closing bracket.
+  const cause = scrubMessage(st.errorCause)
+  return scrubMessage(cause ? `${said} (${cause})` : said)
+}
+
 let installed = false
 
-export function initTelemetry({ useApp, getSatInfo, cityLevelLabel, arrival }: TelemetryDeps): void {
+export function initTelemetry({ useApp, getSatInfo, canonicalPlace, cityLevelLabel, englishOf, currentLocale, arrival }: TelemetryDeps): void {
   setArrival(arrival)
   if (installed || !startTelemetry()) return
   installed = true
+
+  // Every batch names the language the app shows when it is sent (a switch included), for the admin page's Languages.
+  setLanguage(currentLocale)
 
   setEnricher((_type, p) => {
     if (typeof p.norad === 'number' && !p.sat) {
@@ -90,6 +153,9 @@ export function initTelemetry({ useApp, getSatInfo, cityLevelLabel, arrival }: T
   // ── store ───────────────────────────────────────────────────────────────────────────────
   let search: { place: object; t0?: number; catchUp: boolean; first: boolean } | undefined
 
+  /** Decided once a tab, so a tab's searches are all in the sample or all out of it. */
+  const withLegs = Math.random() < LEGS_SAMPLE
+
   let lastSearchAt = -Infinity
   /** A retry is marked by the controller's retryReport ('overflight:retry') since the previous search started. */
   const onSearch = (st: AppState, t0: number | undefined, catchUp = false) => {
@@ -100,7 +166,8 @@ export function initTelemetry({ useApp, getSatInfo, cityLevelLabel, arrival }: T
     search = { place, t0, catchUp, first: false }
     track('search', {
       source: retry ? 'retry' : searchSource(st),
-      label: regionLabel(place, cityLevelLabel, { shared: !!st.shared }),
+      // A curated place (example chip, Surprise me) by its English name, whatever language it was shown in.
+      label: regionLabel(canonicalPlace(place), cityLevelLabel, { shared: !!st.shared }),
       cell: cellOf(place.lat, place.lon),
       country: /^[a-z]{2}$/i.test(place.countryCode ?? '') ? place.countryCode!.toLowerCase() : undefined,
     })
@@ -114,7 +181,8 @@ export function initTelemetry({ useApp, getSatInfo, cityLevelLabel, arrival }: T
     const now = performance.now()
     if (!search.first) {
       search.first = true
-      track('results', { ...reportCounts(r), ms: search.catchUp ? since(lastMark('results') ?? now) : since(now) })
+      const legs = withLegs && search.t0 !== undefined ? searchLegs(search.t0, lastMark, (r as { timings?: Parameters<typeof searchLegs>[2] }).timings) : {}
+      track('results', { ...reportCounts(r), ms: search.catchUp ? since(lastMark('results') ?? now) : since(now), ...legs })
     }
   }
 
@@ -125,7 +193,7 @@ export function initTelemetry({ useApp, getSatInfo, cityLevelLabel, arrival }: T
     if (st.selectedPassId && st.selectedPassId !== prev.selectedPassId && st.report === prev.report && st.phase === prev.phase && st.phase === 'results')
       track('pass_open', passProps(st))
     if (st.aboutOpen && !prev.aboutOpen) track('about_open')
-    if (st.phase === 'error' && prev.phase !== 'error') track('error', { where: 'phase', msg: scrubMessage(st.error ?? 'error') })
+    if (st.phase === 'error' && prev.phase !== 'error') track('error', { where: 'phase', msg: phaseErrorMsg(st, englishOf) })
   }
 
   // Whatever happened before this module loaded (a deep link computes during boot).
@@ -134,7 +202,7 @@ export function initTelemetry({ useApp, getSatInfo, cityLevelLabel, arrival }: T
     // Timed by the controller's marks only if the results were already up; a search still computing is timed live.
     onSearch(now, lastMark('run-report'), now.phase === 'results')
     onReport(now)
-  } else if (now.phase === 'error') track('error', { where: 'phase', msg: scrubMessage(now.error ?? 'error') })
+  } else if (now.phase === 'error') track('error', { where: 'phase', msg: phaseErrorMsg(now, englishOf) })
   useApp.subscribe(onChange)
 
   // ── overlays: the lightbox ──────────────────────────────────────────────────────────────

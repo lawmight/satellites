@@ -15,7 +15,7 @@ number is real. The emotion comes from what the data says, not from decoration.
 - **No** glassmorphism. No `backdrop-filter: blur` panels. Panels are flat ink with hairline borders.
 - **No** drop shadows on UI. Depth comes from hairlines, value contrast, and the 3D scene.
 - **No** rounded cards. Border radius is `0` everywhere. The only exception is `2px` on tiny inputs, and only when needed.
-- **No** emoji. **No** icon-library icons (no Lucide, Heroicons, or similar). All glyphs are custom 1px-stroke SVG drawn for this product (see `src/ui/system/Glyph.tsx`).
+- **No** emoji. **No** icon-library icons (no Lucide, Heroicons, or similar). All glyphs are custom 1px-stroke SVG drawn for this product (see `src/ui/system/Glyph.tsx`). The one exception to the stroke and to the palette is the language menu's flags (`src/ui/hud/flags.tsx`; owner, 2026-11-29): still drawn for this product, in a flag's own colours, small, hairlined and a little dimmed until their row is active.
 - **No** filler copy. No "Unlock insights", no "✨", no "Powered by AI". Copy is terse, declarative, and precise.
 - **No** fake numbers. If a value is unknown, show `—`. Never pad with mock data in production paths.
 - **No** generic loaders or spinners. Progress is shown as instrument readouts (text + hairline bar).
@@ -62,10 +62,15 @@ Self-hosted via `@fontsource-variable/*`, imported in `src/styles/fonts.css`.
 
 - **Display:** *Instrument Sans Variable* at `font-stretch: 75%` (condensed), weight 520–600, tracking `-0.02em`, leading `0.92`. Sentence case. Big: `clamp(44px, 7.2vw, 128px)`.
 - **Body:** *Instrument Sans Variable* at `font-stretch: 100%`, weight 400, 15px/1.5. Secondary 13px.
-- **Mono / data:** *Martian Mono Variable* at `font-stretch: 87.5%`, weight 300–400. Labels are 10.5px uppercase with tracking `+0.08em`. Readouts are 12–13px. Always `font-variant-numeric: tabular-nums`.
+- **Mono / data:** *Martian Mono Variable* at `font-stretch: 87.5%`, weight 300–400. Labels are 10.5px uppercase with tracking `+0.08em`, their units aside (below). Readouts are 12–13px. Always `font-variant-numeric: tabular-nums`.
 - **Serif accent:** *Instrument Serif* italic. At most **one** phrase per screen, for the human moment ("*you*.", "*this week*"). Never for UI.
+- **Other scripts** add faces behind these, matched to them (docs/I18N.md, Typography by script). Vietnamese, whose letters the brand faces lack, sets every role in matched faces instead: Noto Sans, Noto Serif Display italic and JetBrains Mono at Martian Mono's cell and stems.
 
-Numbers are always mono. Units are smaller and in `--bone-3`: `786.2 KM`, `7.46 KM/S`, `98.6°`.
+Numbers are always mono. Units are smaller and in `--bone-3`: `786.2 km`, `7.46 km/s`, `98.6°`. A unit keeps its case in a
+caps row, in every language (owner, 2026-11-19): `786 km`, `10 m`, never `786 KM` (m is the metre, M is mega). A unit that
+is its own part sits in a `[data-unit]` span, which `base.css` keeps out of `text-transform`; a finished string goes
+through `withUnits` (`src/i18n/Rich.tsx`), and the renderers with no CSS (the card's canvas and satori) through
+`capsExceptUnits` (`api/_lib/i18n/units.ts`, which lists the symbols). The words around a unit stay in capitals.
 
 **Type scale tokens** (desktop / phone). Use only these; no raw font-size px in components.
 
@@ -89,6 +94,12 @@ The results headline integer is static: it does not count up. It counts the dist
   - TR: live UTC clock `2026-11-08 03:31:07 UTC` with a blinking signal dot (1Hz, 50% duty, no fade)
   - BL: catalog status `12,847 OBJECTS · TLE EPOCH 2026-11-08 03:15Z · CELESTRAK`
   - BR: sub-solar point `SUN 12.4°S 118.2°E` plus scene FOV or camera altitude
+  - Crowded corners give way in a set order, measured (src/ui/hud/Hud.tsx), and never by shortening the top left's
+    words or showing a language as a code: on a phone, where the top right's second line would come within 14px of
+    `HOW THIS WORKS | ENGLISH`, the sun line hides and a replay's scene time takes the live clock's line in its place
+    (and drops its tracking where that line would come within 14px of the wordmark, at 320px);
+    beside a landscape phone's results panel, a language name that would come within 4px of the panel's edge steps
+    down to a line of its own under `HOW THIS WORKS`.
 - **Stacked layout** (phone-like: bottom sheet, globe above) = width ≤ 760px, or portrait ≤ 1100px wide (portrait tablets). JS uses `src/lib/layout.ts`; CSS copies the query text.
 - 12-column grid inside the bezel, 24px gutters, 32px outer margins on desktop. The content column for panels is 4 columns (≈ 420px) and docks right on desktop, as a bottom sheet on mobile.
 - Hairline section rules have a **label notch**: a mono label sitting on the line, e.g. `── 02 / PASSES ─────────`.
@@ -196,7 +207,7 @@ busy main thread never makes them late.
 
 Wide chase alongside a small spacecraft model (true SGP4 position, nadir-pointing, fading orbit trail) → the
 sensor's light curtain sweeps the ground with a bright scan line → ~1 s dive onto the place → the real image
-develops onto the globe line by line → capture shockwave at the reticle + "ACQUIRED 11:21:21 EST · 10 M" →
+develops onto the globe line by line → capture shockwave at the reticle + "ACQUIRED 11:21:21 EST · 10 m" →
 1.2 s settle to a near top-down view where the globe photo and the panel photo line up. Replay is explicit;
 gallery swipes only re-frame quietly: no clock runs and no camera chases, but the image never pops. The one on the
 ground stays until the next has loaded, then that one develops over it in a single 0.9 s sweep along its pass's

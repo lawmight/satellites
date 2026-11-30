@@ -1,13 +1,12 @@
 /**
  * Hand-rolled SVG charts for the admin page, drawn in the Instrument style (docs/DESIGN.md): hairlines,
- * bone marks, mono labels, signal used only for shares and the places people looked at.
+ * bone marks, mono labels, signal used only for shares and the places people looked at (the map: WorldMap.tsx).
  */
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import type { Ranked } from './api'
-import { etParts, fmtBucket, fmtInt, fmtPct, niceMax } from './format'
-import { dotLevel, dotRadius, GRID_STEP, legendCounts, placeGrid } from './placeGrid'
+import { browserLanguageName, etParts, fmtBucket, fmtInt, fmtPct, funnelShares, niceMax, type BrowserLangRow, type FunnelStage } from './format'
 
-function useWidth<T extends HTMLElement>(): [React.RefObject<T | null>, number] {
+export function useWidth<T extends HTMLElement>(): [React.RefObject<T | null>, number] {
   const ref = useRef<T>(null)
   const [w, setW] = useState(0)
   useLayoutEffect(() => {
@@ -21,7 +20,9 @@ function useWidth<T extends HTMLElement>(): [React.RefObject<T | null>, number] 
   return [ref, w]
 }
 
-// ── Activity: searches (bars), time-lapse opens (ice) and shares (signal) inside them, sessions (step line) ──
+// ── Activity: searches, time-lapse opens (ice), shares (signal) and sessions over time ──
+// Lines through one point a bucket (an hour or a day), in every range: bars a day wide read as blocks, not as a
+// trend, and the owner wants one look for all ranges. All four are on one scale, so they can be compared directly.
 
 export function ActivityChart({ series, bucket }: { series: [number, number, number, number, number][]; bucket: 'hour' | 'day' }) {
   const [ref, w] = useWidth<HTMLDivElement>()
@@ -37,16 +38,14 @@ export function ActivityChart({ series, bucket }: { series: [number, number, num
   // Shown once the range has any (the time-lapse went live on 2026-11-13): before that the readout would be a row of zeros.
   const lapses = series.some((s) => s[4] > 0)
   const bw = n ? plotW / n : 0
-  const gap = bw > 6 ? 1.5 : bw > 3 ? 1 : 0
   const y = (v: number) => top + plotH - (v / max) * plotH
   const ticks = n ? tickIndexes(series.map((s) => s[0]), bucket, Math.max(2, Math.floor(plotW / 92))) : []
   const sel = hover ?? n - 1
   const cur = series[sel]
-  let line = ''
-  series.forEach((s, i) => {
-    const x0 = i * bw
-    line += `${i ? 'L' : 'M'}${x0.toFixed(1)},${y(s[3]).toFixed(1)}H${(x0 + bw).toFixed(1)}`
-  })
+  const cx = (i: number) => i * bw + bw / 2
+  const through = (k: 1 | 2 | 3 | 4) => series.map((s, i) => `${i ? 'L' : 'M'}${cx(i).toFixed(1)},${y(s[k]).toFixed(1)}`).join('')
+  // Every bucket gets its point while there is room for them; the one under the cursor always does.
+  const dots = series.map((_, i) => i).filter((i) => bw >= 14 || i === sel)
 
   return (
     <div ref={ref} className="a-chart">
@@ -93,27 +92,39 @@ export function ActivityChart({ series, bucket }: { series: [number, number, num
               </text>
             </g>
           ))}
-          {series.map((s, i) => {
-            const x = i * bw + gap / 2
-            const bwi = Math.max(0.6, bw - gap)
+          {n > 1 && (
+            <>
+              <path d={`${through(1)}L${cx(n - 1).toFixed(1)},${y(0)}L${cx(0).toFixed(1)},${y(0)}Z`} className="a-area" />
+              <path d={through(3)} className="a-line" />
+              <path d={through(1)} className="a-line a-line-main" />
+              {lapses && <path d={through(4)} className="a-line a-line-ice" />}
+              {series.some((s) => s[2] > 0) && <path d={through(2)} className="a-line a-line-signal" />}
+            </>
+          )}
+          {cur && <line x1={cx(sel)} x2={cx(sel)} y1={top - 6} y2={y(0)} className="a-cursor" />}
+          {dots.map((i) => {
+            const s = series[i]
+            const r = i === sel ? 3 : 2
             return (
               <g key={s[0]}>
-                {s[1] > 0 && <rect x={x} y={y(s[1])} width={bwi} height={y(0) - y(s[1])} className={i === sel ? 'a-bar a-bar-on' : 'a-bar'} />}
-                {s[4] > 0 && <rect x={x} y={y(s[4])} width={bwi} height={y(0) - y(s[4])} className="a-bar-ice" />}
-                {s[2] > 0 && <rect x={x} y={y(s[2])} width={bwi} height={y(0) - y(s[2])} className="a-bar-signal" />}
+                <circle cx={cx(i)} cy={y(s[3])} r={r} className="a-dot a-dot-dim" />
+                <circle cx={cx(i)} cy={y(s[1])} r={r} className="a-dot" />
+                {s[4] > 0 && <circle cx={cx(i)} cy={y(s[4])} r={r} className="a-dot a-dot-ice" />}
+                {s[2] > 0 && <circle cx={cx(i)} cy={y(s[2])} r={r} className="a-dot a-dot-signal" />}
               </g>
             )
           })}
-          <path d={line} className="a-line" />
-          {cur && <line x1={sel * bw + bw / 2} x2={sel * bw + bw / 2} y1={top - 6} y2={y(0)} className="a-cursor" />}
-          {ticks.map((i) => (
-            <g key={i}>
-              <line x1={i * bw} x2={i * bw} y1={y(0)} y2={y(0) + 4} className="a-tick" />
-              <text x={i * bw} y={H - 6} className="a-axis">
-                {fmtBucket(series[i][0], bucket, true)}
-              </text>
-            </g>
-          ))}
+          {ticks.map((i) => {
+            const x = cx(i)
+            return (
+              <g key={i}>
+                <line x1={x} x2={x} y1={y(0)} y2={y(0) + 4} className="a-tick" />
+                <text x={x} y={H - 6} className="a-axis" textAnchor="middle">
+                  {fmtBucket(series[i][0], bucket, true)}
+                </text>
+              </g>
+            )
+          })}
         </svg>
       )}
     </div>
@@ -140,15 +151,17 @@ function tickIndexes(ts: number[], bucket: 'hour' | 'day', want: number): number
 // ── Ranked list ─────────────────────────────────────────────────────────────────────────────
 
 /** `total`: the whole dimension (the RPC's dimTotals), so a share is of everything, not of the top 15. */
-export function RankList({ rows, total, max = 8, label, empty = 'Nothing yet', accent = false }: { rows: Ranked | undefined; total?: number; max?: number; label?: (v: string) => ReactNode; empty?: string; accent?: boolean }) {
+/** `cols`: the list in two columns, read down then across (a long one in a wide panel). */
+/** `onPoint`: told which row the pointer is on (its value) and when it leaves (null): the places list lights its map. */
+export function RankList({ rows, total, max = 8, label, empty = 'Nothing yet', accent = false, cols = false, onPoint }: { rows: Ranked | undefined; total?: number; max?: number; label?: (v: string) => ReactNode; empty?: string; accent?: boolean; cols?: boolean; onPoint?: (v: string | null) => void }) {
   const list = (rows ?? []).filter(([v]) => v !== '').slice(0, max)
   if (!list.length) return <p className="a-empty">{empty}</p>
   total = Math.max(total ?? 0, (rows ?? []).reduce((a, r) => a + r[1], 0))
   const top = list[0][1]
   return (
-    <ol className="a-rank">
+    <ol className={cols ? 'a-rank a-rank-cols' : 'a-rank'}>
       {list.map(([v, n], i) => (
-        <li key={v}>
+        <li key={v} onPointerEnter={onPoint && (() => onPoint(v))} onPointerLeave={onPoint && (() => onPoint(null))}>
           <span className="a-rank-i">{String(i + 1).padStart(2, '0')}</span>
           <span className="a-rank-label">{label ? label(v) : v}</span>
           <span className="a-rank-n">{fmtInt(n)}</span>
@@ -162,67 +175,88 @@ export function RankList({ rows, total, max = 8, label, empty = 'Nothing yet', a
   )
 }
 
+// ── Browser languages: tabs, and the share of them that searched ────────────────────────────
+
+const TRANSLATION_TAGS = { none: 'No translation', unlisted: 'Unlisted' } as const
+
+/**
+ * Each browser language's tabs, their share of `total`, and the share of them that searched (0028). The line under a
+ * row is that searched share of the whole width, and its tick `avg`, the share of all the listed tabs: a language whose
+ * visitors leave without searching ends short of it. A language the app has no translation for (or has one not yet
+ * listed) says so. Two columns, each with its header, when the list is long.
+ */
+export function ReachList({ rows, total, avg, max = 24, empty }: { rows: BrowserLangRow[]; total: number; avg: number | null; max?: number; empty: string }) {
+  if (!rows.length) return <p className="a-empty">{empty}</p>
+  const shown = rows.slice(0, max)
+  const rest = rows.slice(max)
+  const half = shown.length > 8 ? Math.ceil(shown.length / 2) : shown.length
+  const cols = half < shown.length ? [shown.slice(0, half), shown.slice(half)] : [shown]
+  const whole = Math.max(total, rows.reduce((a, r) => a + r.tabs, 0))
+  const pct = (f: number) => `${Math.max(0, Math.min(1, f)) * 100}%`
+  return (
+    <>
+      <div className="a-reach">
+        {cols.map((col, c) => (
+          <div key={c} className="a-reach-col">
+            <div className="a-reach-head a-label" aria-hidden>
+              <span />
+              <span>Language</span>
+              <span>Tabs</span>
+              <span>Share</span>
+              <span>Searched</span>
+            </div>
+            <ol className="a-rank a-reach-list">
+              {col.map((r, i) => (
+                <li key={r.code}>
+                  <span className="a-rank-i">{String(c * half + i + 1).padStart(2, '0')}</span>
+                  <span className="a-rank-label a-reach-label">
+                    <span>{browserLanguageName(r.code)}</span>
+                    {r.translation !== 'listed' && <span className="a-tag">{TRANSLATION_TAGS[r.translation]}</span>}
+                  </span>
+                  <span className="a-rank-n">{fmtInt(r.tabs)}</span>
+                  <span className="a-rank-pct">{fmtPct(r.tabs / whole)}</span>
+                  <span className="a-reach-pct" aria-label={`${fmtPct(r.searched / r.tabs)} searched`}>
+                    {fmtPct(r.searched / r.tabs)}
+                  </span>
+                  <span className="a-reach-bar" aria-hidden>
+                    <span style={{ width: pct(r.searched / r.tabs) }} />
+                    {avg != null && <i style={{ left: pct(avg) }} />}
+                  </span>
+                </li>
+              ))}
+            </ol>
+          </div>
+        ))}
+      </div>
+      {rest.length > 0 && (
+        <p className="a-note">
+          And {fmtInt(rest.length)} more {rest.length === 1 ? 'language' : 'languages'}: {fmtInt(rest.reduce((a, r) => a + r.tabs, 0))} tabs (
+          {fmtPct(rest.reduce((a, r) => a + r.tabs, 0) / whole)}), {fmtInt(rest.filter((r) => r.translation === 'none').length)} with no translation.
+        </p>
+      )}
+    </>
+  )
+}
+
 // ── Funnel ──────────────────────────────────────────────────────────────────────────────────
 
-export function Funnel({ stages }: { stages: { key: string; label: string; n: number }[] }) {
-  const first = stages[0]?.n || 0
+/** Each step's count and its share of `sessions`; a bar's length is that share, so bars and percentages agree. */
+export function Funnel({ stages, sessions }: { stages: FunnelStage[]; sessions: number }) {
   return (
     <ol className="a-funnel">
-      {stages.map((s, i) => {
-        const prev = i ? stages[i - 1].n : s.n
+      {funnelShares(stages, sessions).map(({ stage: s, share }, i) => {
         return (
           <li key={s.key}>
             <span className="a-funnel-label">{s.label}</span>
             <span className="a-funnel-track" aria-hidden>
-              <span className={i === stages.length - 1 ? 'a-signal-bg' : undefined} style={{ width: first ? `${Math.max(0.4, (s.n / first) * 100)}%` : '0%' }} />
+              <span className={i === stages.length - 1 ? 'a-signal-bg' : undefined} style={{ width: share !== null ? `${Math.max(0.4, Math.min(1, share) * 100)}%` : '0%' }} />
             </span>
             <span className="a-funnel-n">{fmtInt(s.n)}</span>
-            <span className="a-funnel-pct">{i ? fmtPct(prev ? s.n / prev : 0) : '—'}</span>
+            <span className="a-funnel-pct">{fmtPct(share)}</span>
           </li>
         )
       })}
     </ol>
-  )
-}
-
-// ── World map: searched cells on a 2.5° grid, no base map (placeGrid.ts) ────────────────────────
-
-const fmtKey = (n: number) => (n >= 1000 && n % 1000 === 0 ? `${n / 1000}K` : fmtInt(n))
-
-export function WorldMap({ cells }: { cells: Ranked | undefined }) {
-  const [ref, w] = useWidth<HTMLDivElement>()
-  const g = placeGrid(cells)
-  const px = w / 360 // the legend's dots are drawn at the map's own scale
-  const keyBox = Math.max(2, Math.ceil(GRID_STEP * px))
-  return (
-    <div className="a-map" ref={ref}>
-      <svg viewBox={`0 ${g.top} 360 ${g.bottom - g.top}`} role="img" aria-label={`Map of ${g.cells} searched cells`}>
-        {g.dots.map((d) => (
-          <circle key={`${d.x},${d.y}`} cx={d.x} cy={d.y} r={dotRadius(d.n, g.max)} fillOpacity={0.55 + 0.45 * dotLevel(d.n, g.max)} className="a-map-dot">
-            <title>{`${fmtInt(d.n)} searches`}</title>
-          </circle>
-        ))}
-      </svg>
-      <div className="a-map-legend">
-        <span>
-          {fmtInt(g.dots.length)} DOTS · {GRID_STEP}° GRID · {fmtInt(g.cells)} CELLS
-        </span>
-        {g.dots.length > 0 && w > 0 && (
-          <span className="a-map-key" aria-label="Dot size by searches, log scale">
-            <span>SEARCHES</span>
-            {legendCounts(g.max).map((n) => (
-              <span key={n} className="a-map-key-i">
-                <svg width={keyBox} height={keyBox} viewBox={`0 0 ${GRID_STEP} ${GRID_STEP}`} aria-hidden="true">
-                  <circle cx={GRID_STEP / 2} cy={GRID_STEP / 2} r={dotRadius(n, g.max)} fillOpacity={0.55 + 0.45 * dotLevel(n, g.max)} className="a-map-dot" />
-                </svg>
-                {fmtKey(n)}
-              </span>
-            ))}
-            <span>LOG</span>
-          </span>
-        )}
-      </div>
-    </div>
   )
 }
 
