@@ -169,7 +169,16 @@ npm run dev:worker        # after a build: the Cloudflare Worker, locally
 npm run data:celestrak    # refresh the orbit catalog (CelesTrak asks for 2 h between downloads)
 ```
 
-| URL | |
+The built textures are committed, so you rarely need `npm run textures`. It needs Python 3 and Pillow, and reads the
+source maps listed at the top of `scripts/build-textures.py`.
+
+`npm run earth:mosaic` stitches NASA GIBS daily true-colour tiles into a latest-available Earth mosaic under
+`scratch/earth-mosaic`. It needs Python 3 and Pillow:
+`python3 -m pip install -r scripts/requirements-earth-mosaic.txt`.
+
+### Useful URLs
+
+| URL | What it does |
 |:--|:--|
 | `/?q=lat,lon&n=name` | Open a place. Add `&p=<pass id>` for a pass, or `&tl=1` for its time-lapse. |
 | `/place/<slug>` | A well-known place's own page (`/place` lists them). Built files: `npm run dev:worker`, not `npm run dev`. |

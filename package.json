@@ -16,6 +16,7 @@
     "data:exonyms": "tsx scripts/build-exonyms.ts",
     "data:blocker-rules": "tsx scripts/build-blocker-rules.ts",
     "textures": "python3 scripts/build-textures.py",
+    "earth:mosaic": "python3 scripts/earth-latest-mosaic.py --out scratch/earth-mosaic",
     "test:backend": "vitest run --config scripts/backend-vitest.config.ts"
   },
   "dependencies": {
