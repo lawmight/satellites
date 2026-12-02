@@ -13,13 +13,16 @@ here. npm dependencies are not vendored: their licenses travel with them in `nod
 | `api/_fonts/mono-*.ttf` | Martian Mono, static instances | SIL OFL 1.1 | as above |
 | (npm) `@fontsource*/instrument-sans`, `instrument-serif`, `martian-mono` | The same families, self-hosted in the web app | SIL OFL 1.1 | License ships in each package |
 | `api/_fonts/*-vietnamese.ttf` | Noto Sans, Noto Serif Display Italic and JetBrains Mono, static instances (Vietnamese cards) | SIL OFL 1.1 | as `api/_fonts` above |
+| `api/_fonts/*-thai.ttf` | Noto Sans Thai and Noto Serif Thai, static instances (Thai cards, a Thai place name on any card) | SIL OFL 1.1 | as `api/_fonts` above |
 | `src/assets/fonts/noto-sans-latin-ext-a-*.woff2`, `noto-serif-display-vietnamese-*.woff2`, `jetbrains-mono-*.woff2` | Noto Sans, Noto Serif Display Italic and JetBrains Mono, subsets and instances (Vietnamese pages) | SIL OFL 1.1 | License text travels with the fonts: [`src/assets/fonts/OFL.txt`](src/assets/fonts/OFL.txt) |
+| `src/assets/fonts/noto-sans-thai-*.woff2`, `noto-serif-thai-*.woff2` | Noto Sans Thai and Noto Serif Thai, subsets and instances (Thai pages) | SIL OFL 1.1 | as `src/assets/fonts` above |
 
 - Copyright 2022 The Instrument Sans Project Authors (https://github.com/Instrument/instrument-sans)
 - Copyright 2022 The Instrument Serif Project Authors (https://github.com/Instrument/instrument-serif)
 - Copyright 2021 The Martian Mono Project Authors (https://github.com/evilmartians/mono)
 - Copyright 2022 The Noto Project Authors (https://github.com/notofonts/latin-greek-cyrillic); Copyright 2016 Google Inc. (Noto Serif Display)
 - Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono)
+- Copyright 2022 The Noto Project Authors (https://github.com/notofonts/thai) (Noto Sans Thai, Noto Serif Thai)
 
 The `api/_fonts` files are Modified Versions (instanced and subset by `scripts/backend-fonts.py`) and are renamed
 "Overflight Display / Sans / Serif / Mono". None of the original fonts declares a Reserved Font Name.

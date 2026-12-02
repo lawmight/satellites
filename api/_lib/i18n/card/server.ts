@@ -21,7 +21,7 @@ import zhHant from './zh-Hant.js'
 import ar from './ar.js'
 import ru from './ru.js'
 import vi from './vi.js'
-import fa from './fa.js'
 import hu from './hu.js'
+import th from './th.js'
 
-provideServerCards({ es, fr, de, 'pt-BR': ptBR, it, nl, pl, tr, id, uk, ja, ko, 'zh-Hans': zhHans, 'zh-Hant': zhHant, ar, ru, vi, fa, hu })
+provideServerCards({ es, fr, de, 'pt-BR': ptBR, it, nl, pl, tr, id, uk, ja, ko, 'zh-Hans': zhHans, 'zh-Hant': zhHant, ar, ru, vi, hu, th })

@@ -151,9 +151,10 @@ export const DEVICE_NAMES: Record<string, string> = { desktop: 'Desktop', phone:
 
 /**
  * Languages the app used to speak, by code: the stored days still count their tabs (nothing is deleted), so the page
- * names them and says they are over. Hindi was one from 2026-11-21 until Hungarian took its place on 2026-11-29 (0032).
+ * names them and says they are over. Hindi was one from 2026-11-21 until Hungarian took its place on 2026-11-29 (0032),
+ * Persian from 2026-11-21 until Thai took its place on 2026-12-01 (0033).
  */
-export const RETIRED_LANGUAGES: Readonly<Record<string, string>> = { hi: 'Hindi' }
+export const RETIRED_LANGUAGES: Readonly<Record<string, string>> = { hi: 'Hindi', fa: 'Persian' }
 
 /**
  * A tab's language (0027) by its English name: 'pt-BR' → 'Portuguese'; one the app no longer speaks as 'Hindi

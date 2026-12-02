@@ -1,10 +1,9 @@
 /**
  * Place names in the visitor's language, for display only (src/imagery/exonyms.ts reads it): the name a German, an
- * Italian, a Ukrainian, a Russian, a Vietnamese, a Persian or a Hungarian map gives a town or region that the place
- * data (GeoNames, and the geocoders asked in English) names in English, and the Korean names of four places Korean
- * readers know by another name. The same names let a search typed in the visitor's language find the place offline
- * (Москва, Ha Noi, Mailand, Becs). English has none: an English page shows every name exactly as it came, and
- * downloads no table.
+ * Italian, a Ukrainian, a Russian, a Vietnamese, a Hungarian or a Thai map gives a town or region that the place data
+ * (GeoNames, and the geocoders asked in English) names in English, and the Korean names of four places Korean readers
+ * know by another name. The same names let a search typed in the visitor's language find the place offline (Москва, Ha
+ * Noi, Mailand, Becs, กรุงเทพ). English has none: an English page shows every name exactly as it came, and downloads no table.
  *
  * TRANSLATORS: not written by hand, except Korean's four (src/i18n/ko/exonyms.ts, the owner's). The other tables are
  * generated from GeoNames by scripts/build-exonyms.ts (src/i18n/<locale>/exonyms.gen.ts, never edited): a wrong name
@@ -21,13 +20,14 @@ export interface ExonymsNamespace {
    * The table: countries apart by `|`, each `<ISO code>:` then its names apart by `;`, each `<English name>=<shown
    * name>`, a first-level region's starting with `*`, and a landmark's or natural feature's starting with `^` where a
    * town has the same English name (`^White House=Nhà Trắng`: White House, Tennessee keeps its own), and a region's own
-   * label starting with `#` where it differs from its name in a where line (a province named like its capital: `#Qom
-   * Province=استان قم` beside `*Qom Province=قم`, so a search lists قم and استان قم, and a town there reads «… · قم،
-   * ایران»). The English name is matched as typed in a search (case, accents and punctuation aside). A country code of
-   * nothing (`:Sea of Japan=동해`) holds names for places that have no country (a sea). An entry starting with `~` is a
-   * search name only, never shown (`~Ho Chi Minh City=Sài Gòn`; `~*` for a region's). Each country's names come largest
-   * first, which is how a search through them ranks. No name may hold `|`, `;`, `=`, `:` or `~`, nor start with `*`,
-   * `^` or `#`. E.g. `DE:Munich=München;Cologne=Köln;*Bavaria=Bayern|AT:Vienna=Wien`.
+   * label starting with `#` where it differs from its name in a where line (a province named like its capital:
+   * `#Thanh Hóa Province=Tỉnh Thanh Hóa` beside `*Thanh Hóa Province=Thanh Hóa`, so a search lists Thanh Hóa and Tỉnh
+   * Thanh Hóa, and a town there reads «… · Thanh Hóa, Việt Nam»). The English name is matched as typed in a search
+   * (case, accents and punctuation aside). A country code of nothing (`:Sea of Japan=동해`) holds names for places that
+   * have no country (a sea). An entry starting with `~` is a search name only, never shown (`~Ho Chi Minh City=Sài
+   * Gòn`; `~*` for a region's). Each country's names come largest first, which is how a search through them ranks. No
+   * name may hold `|`, `;`, `=`, `:` or `~`, nor start with `*`, `^` or `#`. E.g.
+   * `DE:Munich=München;Cologne=Köln;*Bavaria=Bayern|AT:Vienna=Wien`.
    */
   names: string
   /**
@@ -59,8 +59,9 @@ export interface ExonymsNamespace {
   umlauts?: boolean
   /**
    * The language writes another script than Latin and its table names the where line's regions (Ukrainian, Russian,
-   * Persian): under a label in its script, a part of the where line it has no name for is left out rather than
-   * shown in Latin letters beside it. Korean's where line stays the data's (owner, ko/exonyms.ts).
+   * Thai):
+   * under a label in its script, a part of the where line it has no name for is left out rather than shown in Latin
+   * letters beside it. Korean's where line stays the data's (owner, ko/exonyms.ts).
    */
   ownScript?: boolean
   /**

@@ -5,19 +5,25 @@
  * disk next to this module; the cwd-based path is a second chance for runners that relocate the compiled module.
  *
  * Every role's text is split over several files: fontsource's latin and latin-ext subsets of the brand face, and for
- * Cyrillic and Vietnamese the faces the web gives those pages (src/styles/scripts.css). satori keeps one face per name,
- * weight and style (a second file under a name it already has is never asked for a glyph), so each file has a name of
- * its own: `<role>` (latin), `<role> Ext` (latin-ext: İ Ş Ğ, Ł ą ę ś ź ż, ő ű …), `<role> Cyrillic` and
- * `<role> Vietnamese`. Each role's `fontFamily` names its files in order (cardFamily), as the web's stacks and
- * unicode-ranges do, and a family a card did not register is skipped. A glyph none of them has is drawn from any other
+ * Cyrillic, Vietnamese and Thai the faces the web gives those pages (src/styles/scripts.css). satori keeps one face per
+ * name, weight and style (a second file under a name it already has is never asked for a glyph), so each file has a
+ * name of its own: `<role>` (latin), `<role> Ext` (latin-ext: İ Ş Ğ, Ł ą ę ś ź ż, ő ű …), `<role> Cyrillic`,
+ * `<role> Vietnamese` and `<role> Thai`. Each role's `fontFamily` names its files in order (cardFamily), as the web's
+ * stacks and unicode-ranges do, and a family a card did not register is skipped. A glyph none of them has is drawn from any other
  * registered font that has it, else from a Noto subset fetched for the card (fallbackFonts.ts).
  *
  * A Vietnamese card names its Vietnamese cut first in every role, as the page does: the cut has every Latin letter and
  * digit too, so no word is half in Instrument and half in Noto. Any other card names it last, so the brand faces draw
  * all they can and only the letters they lack (a Vietnamese place name's ộ, ư) come from it.
  *
- * The Cyrillic and Vietnamese files are read only for a card that needs them (cardFonts): any other card gets the very
- * list it always had, so it costs nothing more to render.
+ * Thai is set as its page sets it: Latin letters, digits and spaces in the brand faces, Thai in a cut per role (Noto
+ * Sans Thai condensed for the display, at full width for the sans and, 8 % larger, for the mono's labels; Noto Serif
+ * Thai, upright, as the serif's italic: Thai has none). satori's HarfBuzz places Thai's marks as a browser does (a tone
+ * mark over an upper vowel, the marks of ป ฝ ฟ, sara am: compared with Chromium in the same files, 2026-12-01), so a
+ * Thai card is drawn in Thai, and a Thai place on any other card in these cuts, where it had one fetched Noto face.
+ *
+ * The Cyrillic, Vietnamese and Thai files are read only for a card that needs them (cardFonts): any other card gets the
+ * very list it always had, so it costs nothing more to render.
  */
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
@@ -38,14 +44,16 @@ const EXT_NAME = (name: string) => `${name} Ext`
 const CYRILLIC_NAME = (name: string) => `${name} Cyrillic`
 /** The Vietnamese faces' names: Noto Sans wdth 67.5 / 100, JetBrains Mono, Noto Serif Display italic (each whole Latin). */
 const VIETNAMESE_NAME = (name: string) => `${name} Vietnamese`
+/** The Thai faces' names: Noto Sans Thai wdth 75 / 100 (and 108 % for the mono's labels), Noto Serif Thai. */
+const THAI_NAME = (name: string) => `${name} Thai`
 /** A role's files, in the order a glyph is looked for in them. */
-const stack = (name: string) => `${name}, ${EXT_NAME(name)}, ${CYRILLIC_NAME(name)}, ${VIETNAMESE_NAME(name)}`
+const stack = (name: string) => `${name}, ${EXT_NAME(name)}, ${CYRILLIC_NAME(name)}, ${VIETNAMESE_NAME(name)}, ${THAI_NAME(name)}`
 /** …on a Vietnamese card: its own face first, for every letter. */
-const stackVi = (name: string) => `${VIETNAMESE_NAME(name)}, ${name}, ${EXT_NAME(name)}, ${CYRILLIC_NAME(name)}`
+const stackVi = (name: string) => `${VIETNAMESE_NAME(name)}, ${name}, ${EXT_NAME(name)}, ${CYRILLIC_NAME(name)}, ${THAI_NAME(name)}`
 
 /**
- * What the card's text is set in (its `fontFamily`): each role's face, its latin-ext file, its Cyrillic cut, then its
- * Vietnamese one (cardFamily: a Vietnamese card's order).
+ * What the card's text is set in (its `fontFamily`): each role's face, its latin-ext file, its Cyrillic cut, its
+ * Vietnamese one (cardFamily: a Vietnamese card's order), then its Thai one.
  * Martian Mono's Cyrillic has every Ukrainian, Russian and Belarusian letter but not Serbian, Macedonian or Kazakh ones
  * (Ђ Ѓ Ѕ Ј Љ Њ Ћ Ќ Џ Ѐ Ѝ Ұ and their small letters): in a mono label those come from the sans cut, regular width, where
  * the web falls to the system's monospace, rather than from the first registered font that has them (the condensed
@@ -112,8 +120,11 @@ const CYRILLIC: FontFile[] = FILES.map((f) => ({ ...f, file: `${f.stem}-cyrillic
 /** Added for a card in Vietnamese or one that prints a Vietnamese letter: each role's Vietnamese cut. */
 const VIETNAMESE: FontFile[] = FILES.map((f) => ({ ...f, file: `${f.stem}-vietnamese.ttf`, name: VIETNAMESE_NAME(f.name) }))
 
+/** Added for a card in Thai or one that prints Thai (a place's name): each role's Thai cut. */
+const THAI: FontFile[] = FILES.map((f) => ({ ...f, file: `${f.stem}-thai.ttf`, name: THAI_NAME(f.name) }))
+
 /** Every file the card may read (a host that cannot read api/_fonts registers each of these: worker/index.ts). */
-export const FONT_FILES: readonly string[] = [...LATIN, ...CYRILLIC, ...VIETNAMESE].map((f) => f.file)
+export const FONT_FILES: readonly string[] = [...LATIN, ...CYRILLIC, ...VIETNAMESE, ...THAI].map((f) => f.file)
 
 async function readFont(file: string): Promise<ArrayBuffer> {
   const registered = bundled(`_fonts/${file}`) // a Worker's copy (bundled.ts)
@@ -145,21 +156,28 @@ function once(load: () => Promise<SatoriFont[]>): () => Promise<SatoriFont[]> {
 export const loadFonts = once(() => read(LATIN))
 
 /** Each script's cuts, read once per warm instance (the same objects in every list that has them). */
-const cyrillicCuts = once(() => read(CYRILLIC))
-const vietnameseCuts = once(() => read(VIETNAMESE))
+const CUTS = { cyrillic: once(() => read(CYRILLIC)), vietnamese: once(() => read(VIETNAMESE)), thai: once(() => read(THAI)) }
+type Cut = keyof typeof CUTS
+const CUT_ORDER = Object.keys(CUTS) as Cut[]
 
 /**
- * The Latin list plus a script's cuts, each its own array (satori keeps a font loader per list): the Latin entries are
- * the very same objects, so their files are read and parsed once.
+ * The Latin list plus some scripts' cuts, one array per combination and the same array every time (satori keeps a font
+ * loader per list): the Latin entries are the very same objects, so their files are read and parsed once.
  */
-const withCuts = (...cuts: (() => Promise<SatoriFont[]>)[]) =>
-  once(async () => {
-    const [latin, ...more] = await Promise.all([loadFonts(), ...cuts.map((c) => c())])
-    return [...latin, ...more.flat()]
-  })
-const loadCyrillicFonts = withCuts(cyrillicCuts)
-const loadVietnameseFonts = withCuts(vietnameseCuts)
-const loadCyrillicVietnameseFonts = withCuts(cyrillicCuts, vietnameseCuts)
+const lists = new Map<string, () => Promise<SatoriFont[]>>()
+function withCuts(cuts: Cut[]): Promise<SatoriFont[]> {
+  if (!cuts.length) return loadFonts()
+  const key = cuts.join()
+  let list = lists.get(key)
+  if (!list) {
+    list = once(async () => {
+      const [latin, ...more] = await Promise.all([loadFonts(), ...cuts.map((c) => CUTS[c]())])
+      return [...latin, ...more.flat()]
+    })
+    lists.set(key, list)
+  }
+  return list()
+}
 
 /** Cyrillic letters (U+0400–04FF). The cuts hold the basic block the web's do; anything else falls through to Noto. */
 const CYRILLIC_TEXT = /[Ѐ-ӿ]/
@@ -179,9 +197,16 @@ export function needsVietnamese(locale: Locale, text: string): boolean {
   return locale === 'vi' || VIETNAMESE_TEXT.test(text)
 }
 
+/** Thai letters, signs and digits (U+0E00–0E7F). */
+const THAI_TEXT = /[\u0e00-\u0e7f]/
+
+/** Whether a card in `locale` that prints `text` needs the Thai cuts. */
+export function needsThai(locale: Locale, text: string): boolean {
+  return LOCALE_INFO[locale].script === 'thai' || THAI_TEXT.test(text)
+}
+
 /** The fonts for one card: what its language and its words need, and nothing more. */
 export function cardFonts(locale: Locale, text: string): Promise<SatoriFont[]> {
-  const cyrillic = needsCyrillic(locale, text)
-  const vietnamese = needsVietnamese(locale, text)
-  return cyrillic && vietnamese ? loadCyrillicVietnameseFonts() : cyrillic ? loadCyrillicFonts() : vietnamese ? loadVietnameseFonts() : loadFonts()
+  const needs: Record<Cut, boolean> = { cyrillic: needsCyrillic(locale, text), vietnamese: needsVietnamese(locale, text), thai: needsThai(locale, text) }
+  return withCuts(CUT_ORDER.filter((c) => needs[c]))
 }

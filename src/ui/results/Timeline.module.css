@@ -200,7 +200,11 @@
 }
 /* The label lanes' least height (Timeline.tsx laneMinOf), only where a script's marks need it: at 1280 × 800 the
    lanes are 11.8 px, and Vietnamese's «QUÉT QUA» touched «CÓ THỂ» below it, Arabic's «مرجّح» came within 1.75 px of
-   «ممكن». Latin, Cyrillic and CJK keep 3 px or more at the shares. */
+   «ممكن». Thai stacks both ways (a tone mark over an upper vowel, a vowel under the letter: 16 px of ink at the
+   label's size), and «วันนี้» met the line above it. Latin, Cyrillic and CJK keep 3 px or more at the shares. */
+:root[data-script='thai'] .plot {
+  --lane-min: 16px;
+}
 :root:lang(vi) .plot {
   --lane-min: 14px;
 }

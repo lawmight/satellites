@@ -5,14 +5,14 @@
  *
  * Why they are drawn here: flag emoji do not exist on Windows (Chrome prints the two letters, GB, HU), and DESIGN §1
  * rules out emoji and icon libraries, so each flag is a few shapes drawn for this menu on an 18 × 12 grid. At that size
- * a coat of arms is two pixels: Spain's arms, Iran's emblem and Saudi Arabia's script are a mark in the right place and
+ * a coat of arms is two pixels: Spain's arms and Saudi Arabia's script are a mark in the right place and
  * colour, not a drawing of them, and the Union Jack's red saltire is not counterchanged. These are the one place in the
  * product with colours that are not its tokens (DESIGN §2): a flag's colours are the flag, so they are written here as
  * data and nowhere else.
  *
  * Which flag stands for a language is a convention, not a claim about who speaks it: the country the language is
  * named after or the one its copy is written for (Brazil for the pt-BR copy, the UK for English as the owner asked),
- * Saudi Arabia for Arabic and Iran for Persian as language menus usually do, China for Simplified and Taiwan for
+ * Saudi Arabia for Arabic as language menus usually do, China for Simplified and Taiwan for
  * Traditional Chinese. They are decoration: the language's own name is the label, and the mark is hidden from screen
  * readers.
  */
@@ -126,11 +126,12 @@ const FLAGS: Record<Locale, ReactNode> = {
       <path d="M9 2.9l.74 2.28h2.4L10.2 6.59l.74 2.28L9 7.46 7.06 8.87l.74-2.28-1.94-1.41h2.4z" fill="#ff0" />
     </>
   ),
-  // Iran's bands, and its red emblem as a mark in the white.
-  fa: (
+  // Thailand's five bands: the blue one in the middle as tall as two of the others.
+  th: (
     <>
-      {bands('#239f40', WHITE, '#da0000')}
-      <path d="M9 4.7q1 .7 0 2.6q-1-1.9 0-2.6z" stroke="#da0000" strokeWidth="0.6" fill="none" />
+      <rect width="18" height="12" fill="#a51931" />
+      <rect y="2" width="18" height="8" fill={WHITE} />
+      <rect y="4" width="18" height="4" fill="#2d2a4a" />
     </>
   ),
   // Saudi Arabia's: the line of script as a mark, the sword under it.

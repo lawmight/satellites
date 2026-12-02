@@ -24,6 +24,9 @@
  * card (the share page itself, HTML, is in Arabic; the PNG the app saves is drawn by the browser, which lays Arabic
  * out properly). `cardLocale` (api/_lib/share.ts) is the one place that decides it.
  *
+ * Thai is not such an exception: satori's HarfBuzz stacks Thai's marks as a browser does (fonts.ts), so a Thai link
+ * unfurls with a Thai card.
+ *
  * A Meteosat frame's picture comes from EUMETSAT's map service, which asked on 2026-11-17 to be spared the site's
  * visitors (CLAUDE.md). So only a STORED share may be drawn with one: create_share's limits bound how many of those
  * there are. A card drawn from its address alone names any layer, place and time it likes, at no cost to the

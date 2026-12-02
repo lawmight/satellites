@@ -1,20 +1,20 @@
 /**
  * Place names as the visitor reads them: München for a German, Monaco di Baviera for an Italian, Київ for a Ukrainian,
- * Москва for a Russian, Hà Nội for a Vietnamese, تهران for a Persian reader, Bécs for a Hungarian, 동해 for a Korean,
- * where the place data says Munich, Kyiv, Moscow, Vienna or Sea of Japan. Display only (geocode.ts displayLabel and
- * displaySublabel, ui/results/placeName.ts): a Place keeps its English label and sublabel, which the usage stats,
- * record_lookup, links and shares carry, so one town is one row in every language. And search: a query typed the way
- * the visitor's language writes a place (Москва, Ha Noi, Mailand) finds that place in the offline list
- * (./exonymSearch.ts, read by geocode.ts searchPlaces through exonymAlternates).
+ * Москва for a Russian, Hà Nội for a Vietnamese, Bécs for a Hungarian, เชียงใหม่ for a Thai, 동해 for a Korean, where the
+ * place data says Munich, Kyiv, Moscow, Vienna, Chiang Mai or Sea of Japan. Display only (geocode.ts displayLabel and displaySublabel,
+ * ui/results/placeName.ts): a Place keeps its English label and sublabel, which the usage stats, record_lookup, links
+ * and shares carry, so one town is one row in every language. And search: a query typed the way the visitor's language
+ * writes a place (Москва, Ha Noi, Mailand) finds that place in the offline list (./exonymSearch.ts, read by geocode.ts
+ * searchPlaces through exonymAlternates).
  *
  * The names come from the active language's 'exonyms' namespace (src/i18n/en/exonyms.ts gives its format), so each
  * language's table ships with that language only; English has none, and an English page shows every name as it came and
- * downloads nothing for it. A small table is in the language's chunk; a large one (Cyrillic and Persian write every
- * name) is a chunk of its own, fetched at idle once the landing is up (prefetchExonyms) and awaited by everything
- * that shows a place name first (ensureExonyms): a search, a pin, a report, a language switch. The search through a
- * table is a chunk of its own too (./exonymSearch.ts), loaded with it, so English carries none of it. A name must never
- * change after it is shown (owner rule), so a table that arrives after a name was shown without it is not applied in
- * that page: the page keeps the names it showed.
+ * downloads nothing for it. A small table is in the language's chunk; a large one (Cyrillic and Thai write every name) is a
+ * chunk of its own, fetched at idle once the landing is up (prefetchExonyms) and awaited by everything that shows a
+ * place name first (ensureExonyms): a search, a pin, a report, a language switch. The search through a table is a chunk
+ * of its own too (./exonymSearch.ts), loaded with it, so English carries none of it. A name must never change after it
+ * is shown (owner rule), so a table that arrives after a name was shown without it is not applied in that page: the
+ * page keeps the names it showed.
  *
  * Why by country and by kind: the same English name is many places (London, Ontario is never Londra; Kyiv the city is
  * Київ, Kyiv the oblast's sublabel is Київська область), so a name is looked up in the place's own country, and as what
@@ -39,7 +39,7 @@ export interface ExonymTable {
   regions: Map<string, string>
   /** The same, for landmarks and natural features only (`^`: a town shares the English name) */
   features: Map<string, string>
-  /** A region's own label where it differs from its name in a where line (`#`: استان قم for the province, قم in a line) */
+  /** A region's own label where it differs from its name in a where line (`#`: Tỉnh Thanh Hóa, Thanh Hóa in a line) */
   labels: Map<string, string>
 }
 
@@ -187,10 +187,10 @@ async function loadNames(held: boolean): Promise<void> {
 /**
  * `name` as the visitor's language names that place in country `cc` (ISO, any case; undefined: no country), or `name`
  * itself. `as` says what the name is (NameAs): a town's own name ('label': towns only), a first-level region's
- * ('region': regions only, its own label first: استان قم), a landmark's or a natural feature's ('feature': landmarks,
- * then towns), a where line's last part ('where': regions first, then towns: Photon's state, the offline list's
- * region), or a part another follows ('locality': towns first, then regions: Photon's city, Odesa in "Odesa, Odesa
- * Oblast", is the city). Read at call time.
+ * ('region': regions only, its own label first: Tỉnh Thanh Hóa), a landmark's or a natural feature's ('feature':
+ * landmarks, then towns), a where line's last part ('where': regions first, then towns: Photon's state, the offline
+ * list's region), or a part another follows ('locality': towns first, then regions: Photon's city, Odesa in "Odesa,
+ * Odesa Oblast", is the city). Read at call time.
  */
 export function exonym(name: string, cc: string | undefined, as: NameAs): string {
   const t = activeTable(true)

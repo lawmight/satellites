@@ -13,7 +13,7 @@ import satori, { init } from 'satori/standalone'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { defaultCard, shareCard } from './card.js'
 import { buildCardSpec } from './cardSpec.js'
-import { FAMILY, FONT, FONT_FILES, cardFamily, cardFonts, loadFonts, needsCyrillic, needsVietnamese, type SatoriFont } from './fonts.js'
+import { FAMILY, FONT, FONT_FILES, cardFamily, cardFonts, loadFonts, needsCyrillic, needsThai, needsVietnamese, type SatoriFont } from './fonts.js'
 import { h, textOf } from './h.js'
 import { LOCALES, type Locale } from './i18n/locales.js'
 import { cardInputFromShare, shareFromParams } from './share.js'
@@ -177,6 +177,49 @@ describe('card fonts', () => {
     // "Hà N" and "i" in Instrument Serif, as the English card always set them; only ộ from the Vietnamese cut
     expect(await svg(line('Hà Ni', style), fonts)).toBe(await svg(line('Hà Ni', style), brand('serif')))
     expect(await svg(line('Hà Nội', style), fonts)).not.toBe(await svg(line('Hà Nội', style), fonts.filter((f) => f.name === 'Overflight Serif Vietnamese')))
+  })
+
+  it('adds the four Thai cuts, under their own names, for Thai or for any Thai word, after the others', async () => {
+    const latin = await loadFonts()
+    const th = await cardFonts('th', 'Sentinel-2C')
+    expect(th.slice(0, latin.length)).toEqual(latin)
+    expect(th.slice(latin.length).map((f) => [f.name, f.weight, f.style])).toEqual([
+      ['Overflight Display Thai', 600, 'normal'],
+      ['Overflight Sans Thai', 400, 'normal'],
+      ['Overflight Mono Thai', 400, 'normal'],
+      ['Overflight Serif Thai', 400, 'italic'],
+    ])
+    expect(await cardFonts('en', 'Sentinel-2C watched กรุงเทพมหานคร.')).toBe(th)
+    expect(LOCALES.filter((l) => needsThai(l, ''))).toEqual(['th'])
+    // with another script's cuts, each read once: a Thai card with a Cyrillic place, a Vietnamese card with a Thai one
+    const withCyrillic = await cardFonts('th', 'Київ')
+    expect(withCyrillic.map((f) => f.name)).toEqual([...(await cardFonts('uk', '')), ...th.slice(latin.length)].map((f) => f.name))
+    expect(withCyrillic[withCyrillic.length - 1]).toBe(th[th.length - 1])
+    expect((await cardFonts('vi', 'เชียงใหม่')).slice(-4)).toEqual(th.slice(latin.length))
+  })
+
+  it('draws Thai in each role’s own cut, offline, its Latin and digits in the brand faces', async () => {
+    const fonts = await cardFonts('th', '')
+    const F = cardFamily('th')
+    const roles = [
+      ['display', { fontFamily: F.display, fontWeight: 600 }],
+      ['sans', { fontFamily: F.sans }],
+      ['mono', { fontFamily: F.mono }],
+      ['serif', { fontFamily: F.serif, fontStyle: 'italic' }],
+    ] as const
+    for (const [role, style] of roles) {
+      // With only that role's cut registered, the same word draws the same outlines: no other face was asked. Stacked
+      // marks, sara am, the tall letters, the letters that lose their foot over a lower vowel, Thai digits.
+      const own = fonts.filter((f) => f.name === `${FONT[role]} Thai`)
+      for (const word of ['ที่นี่', 'น้ำ', 'ปี้', 'ฝั่งฟ้า', 'กู้', 'ฏิฐูญี่ปุ่น', 'กรุงเทพฯ', '๒๕๖๙'])
+        expect(await svg(line(word, style), fonts)).toBe(await svg(line(word, style), own))
+      // …and a satellite's name and a count beside it are the brand face's, as on an English card
+      const brand = fonts.filter((f) => f.name === FONT[role] || f.name === `${FONT[role]} Ext`)
+      expect(await svg(line('Sentinel-2C 256', style), fonts)).toBe(await svg(line('Sentinel-2C 256', style), brand))
+    }
+    // the roles differ: the condensed display, the body, the label 8 % larger, the serif
+    const drawn = await Promise.all(roles.map(([, style]) => svg(line('ดาวเทียม', style), fonts)))
+    expect(new Set(drawn).size).toBe(4)
   })
 
   it('takes the letters Martian Mono lacks (Serbian, Macedonian, Kazakh) from the sans cut, not the display', async () => {

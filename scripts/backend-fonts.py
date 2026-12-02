@@ -41,6 +41,18 @@ place name's letters, which the brand faces lack, then come from here instead of
 Each holds latin, Vietnamese and Latin Extended-A in one file (three instances merged), and the vertical metrics the
 web's ascent/descent-override give it: the brand face's, so a line sits where the page and the canvas put it.
 
+Thai gets the faces the web gives a Thai page (src/styles/scripts.css, scripts/build-thai-fonts.py), one `-thai` file
+per role, registered as `<role> Thai`, after the brand files in each stack (Latin letters, digits and spaces of a Thai
+line stay the brand faces', as on the page):
+
+  display  Noto Sans Thai   wdth 75   wght 560   (the condensed width of the Instrument Sans beside it)
+  sans     Noto Sans Thai   wdth 100  wght 400
+  mono     Noto Sans Thai   wdth 100  wght 400   size 108 % (the page's 'Watched Thai Label': Thai in a mono label)
+  serif    Noto Serif Thai  wdth 75   wght 380   (upright: Thai has no italic; registered as the role's italic)
+
+Each is cut to the Thai block, the zero-width space and joiners and the dotted circle, with every layout rule kept
+(where a tone mark sits over an upper vowel, on a tall consonant, around sara am: GSUB and GPOS).
+
 Other non-Latin scripts fall through to the dynamic Noto loader (api/_lib/fallbackFonts.ts).
 
 A rebuild keeps each existing file's timestamp (fontTools would stamp the time of the build), so a font whose source
@@ -107,6 +119,18 @@ VIETNAMESE = [
     ("mono", "Overflight Mono", [(pathlib.Path(str(VI_MONO).format(s=s)), u) for s, u in (("latin", VI_LATIN), ("vietnamese", VI_VIETNAMESE), ("latin-ext-a", VI_EXT_A))],
      {"wght": 350}, 0.65 / 0.6, (1100, -200)),
     ("serif-italic", "Overflight Serif", [(VI_SERIF, VI_LATIN + VI_VIETNAMESE + VI_EXT_A)], {}, 0.985, (990, -310)),
+]
+
+# Thai: the web's unicode-range for its faces (scripts.css), without the spaces (the brand faces draw them).
+NOTO_SANS_THAI = "@fontsource-variable/noto-sans-thai/files/noto-sans-thai-thai-standard-normal.woff2"
+NOTO_SERIF_THAI = "@fontsource-variable/noto-serif-thai/files/noto-serif-thai-thai-standard-normal.woff2"
+THAI_RANGE = [*range(0x0E00, 0x0E80), 0x200B, 0x200C, 0x200D, 0x25CC]
+THAI = [
+    # (output stem, family name, source, axis location, size-adjust): the values of src/styles/scripts.css
+    ("display", "Overflight Display", NOTO_SANS_THAI, {"wdth": 75, "wght": 560}, 1),
+    ("sans", "Overflight Sans", NOTO_SANS_THAI, {"wdth": 100, "wght": 400}, 1),
+    ("mono", "Overflight Mono", NOTO_SANS_THAI, {"wdth": 100, "wght": 400}, 1.08),
+    ("serif-italic", "Overflight Serif", NOTO_SERIF_THAI, {"wdth": 75, "wght": 380}, 1),
 ]
 
 # Tables satori never reads; dropping them keeps the function bundle small.
@@ -217,6 +241,13 @@ def main() -> None:
         size_adjust(font, adjust)
         line_metrics(font, asc, desc)
         finish(font, family, OUT / f"{stem}-vietnamese.ttf")
+    for stem, family, src, loc, adjust in THAI:
+        # subset first, read whole: the instancer trips on gvar otherwise (scripts/build-thai-fonts.py)
+        font = TTFont(NM / src, lazy=False)
+        subset(font, THAI_RANGE)
+        inst = instantiateVariableFont(font, loc, inplace=False, overlap=True)
+        size_adjust(inst, adjust)
+        finish(inst, family, OUT / f"{stem}-thai.ttf")
 
 
 if __name__ == "__main__":

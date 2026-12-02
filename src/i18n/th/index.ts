@@ -1,18 +1,16 @@
 /**
- * The Persian bundle: every namespace of the fa copy in one module, so the language is ONE chunk that index.html's
- * boot script starts downloading beside the app (src/i18n/runtime.ts) and main.tsx awaits before the first render.
- * A Persian reader never sees English flash before «چیزی این هفته شما را رصد کرد.», and no message waits on a second
- * request.
+ * The Thai bundle: every namespace of the th copy in one module, so the language is ONE chunk that index.html's boot
+ * script starts downloading beside the app (src/i18n/runtime.ts) and main.tsx awaits before the first render. A Thai
+ * reader never sees English flash, and no message waits on a second request.
  *
  * Each key is the namespace's file name, which is the key its English file declares with ns() (src/i18n/en/*.ts), so
  * runtime.msgs() finds a namespace by the same word in every language; a missing key would fall back to English for
- * that namespace only, which on a right-to-left page would be the one thing worse than a typo. Every file is typed
- * against its English (`typeof en`), so a missing message or a changed parameter is a compile error here, not a blank
- * on screen.
+ * that namespace only. Every file is typed against its English (`typeof en`), so a missing message or a changed
+ * parameter is a compile error here, not a blank on screen.
  *
- * The card is the one namespace that lives outside this folder: the share card and share page print the same words as
- * the share sheet's preview and PNG, and the server cannot import the app's catalogs, so the app takes the very module
- * the server reads (api/_lib/i18n/card/fa.ts). The style guide behind every word is docs/i18n/fa.md.
+ * The card lives beside the server's copy (api/_lib/i18n/card/th.ts, the very module the server reads, listed here as
+ * `card`), because the server prints the same words and cannot import the app's catalogs. The style guide behind every
+ * word is docs/i18n/th.md.
  */
 import type { Bundle } from '../runtime'
 import switcher from './switcher'
@@ -36,7 +34,7 @@ import verdicts from './verdicts'
 import pass from './pass'
 import engine from './engine'
 import exonyms from './exonyms'
-import card from '../../../api/_lib/i18n/card/fa'
+import card from '../../../api/_lib/i18n/card/th'
 
 export default {
   switcher,

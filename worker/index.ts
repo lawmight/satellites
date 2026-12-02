@@ -31,6 +31,10 @@ import displayVietnamese from '../api/_fonts/display-vietnamese.ttf'
 import sansVietnamese from '../api/_fonts/sans-vietnamese.ttf'
 import monoVietnamese from '../api/_fonts/mono-vietnamese.ttf'
 import serifItalicVietnamese from '../api/_fonts/serif-italic-vietnamese.ttf'
+import displayThai from '../api/_fonts/display-thai.ttf'
+import sansThai from '../api/_fonts/sans-thai.ttf'
+import monoThai from '../api/_fonts/mono-thai.ttf'
+import serifItalicThai from '../api/_fonts/serif-italic-thai.ttf'
 import plate from '../api/_assets/og-default-plate.jpg'
 import mozjpegDecoder from '../node_modules/@jsquash/jpeg/codec/dec/mozjpeg_dec.wasm'
 import mozjpegEncoder from '../node_modules/@jsquash/jpeg/codec/enc/mozjpeg_enc.wasm'
@@ -68,6 +72,10 @@ registerBundled({
   '_fonts/sans-vietnamese.ttf': sansVietnamese,
   '_fonts/mono-vietnamese.ttf': monoVietnamese,
   '_fonts/serif-italic-vietnamese.ttf': serifItalicVietnamese,
+  '_fonts/display-thai.ttf': displayThai,
+  '_fonts/sans-thai.ttf': sansThai,
+  '_fonts/mono-thai.ttf': monoThai,
+  '_fonts/serif-italic-thai.ttf': serifItalicThai,
   '_assets/og-default-plate.jpg': plate,
 })
 

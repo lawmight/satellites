@@ -148,5 +148,7 @@ describe('the video’s lines in any script', () => {
     for (const s of ['القاهرة', '22 أكتوبر 2015 · SENTINEL-2A', 'CAIRO القاهرة']) expect(joins(s)).toBe(true)
     // Devanagari's letters hang from one headline stroke, which tracking cuts into a dash per letter
     for (const s of ['नमस्ते', '22 अक्टूबर 2015 · SENTINEL-2A', 'NEW DELHI नई दिल्ली', 'কলকাতা', 'ਅੰਮ੍ਰਿਤਸਰ']) expect(joins(s)).toBe(true)
+    // Thai: a word is an unbroken run, never letterspaced
+    for (const s of ['กรุงเทพมหานคร', '22 ต.ค. 2015 · SENTINEL-2A', 'BANGKOK กรุงเทพฯ']) expect(joins(s)).toBe(true)
   })
 })

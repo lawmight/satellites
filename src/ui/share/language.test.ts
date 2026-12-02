@@ -156,6 +156,20 @@ describe('the PNG’s line breaking and shaping (canvas has no CSS)', () => {
     expect(wrap(ctx, '台北\u00a0101大樓', 40, 0, 'zh-Hant')[0]).toBe('台北\u00a0101')
   })
 
+  it('breaks Thai between its words, never before a mark or a repetition sign, and keeps its spaces', () => {
+    // Thai writes no spaces between words: broken at its spaces alone, a line under the headline ran out of the card
+    const text = 'มีภาพอย่างน้อย 31 ภาพที่เผยแพร่สู่สาธารณะ และเมืองต่างๆ ที่อยู่ใกล้ๆ'
+    const lines = wrap(ctx, text, 120, 0, 'th')
+    expect(lines.length).toBeGreaterThan(3)
+    for (const l of lines) {
+      expect(Array.from(l).length).toBeLessThanOrEqual(12)
+      expect(l).not.toMatch(/^[\p{M}ๆฯ]/u)
+    }
+    expect(lines.join('').replace(/ /g, '')).toBe(text.replace(/ /g, ''))
+    // …in a Thai place on a card in any language
+    expect(wrap(ctx, 'ประเทศไทยและเมืองไทย', 100, 0, 'en').length).toBeGreaterThan(1)
+  })
+
   it('knows which text a shaping engine must draw as one run', () => {
     expect(needsShaping('Waterloo')).toBe(false)
     expect(needsShaping('東京')).toBe(false)

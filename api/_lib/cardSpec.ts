@@ -118,19 +118,31 @@ export const HEAD = { leadLH: 0.94, placeScale: 1.06, placeLH: 0.9, placeGap: 0.
  * is never left alone on a line and a word is never cut ("注 / 视过"). headlineSize picks the size they all fit at.
  */
 export const HEAD_CJK = { leadLH: 1.12, placeLH: 1.1 } as const
-/** The headline's leading for a card: HEAD, or Chinese, Japanese and Korean's. */
-export function headLeading(spec: Pick<CardSpec, 'cjk'>): { leadLH: number; placeLH: number } {
-  return spec.cjk ? HEAD_CJK : HEAD
+/**
+ * Thai headlines (CardSpec.thai). Thai writes no spaces between words, and only a browser breaks its lines by
+ * dictionary, so the headline is written by phrase as Chinese, Japanese and Korean's is: each text part one line, never
+ * broken inside. Its leading is for its marks: a tone mark over an upper vowel (ที่ ปี้) rises to 1.02 em above the
+ * baseline in the display's cut and a lower vowel (กู้) hangs to 0.27 em under it, so at HEAD's 0.94 the marks of one
+ * line stood in the letters of the line above. 1.3 clears them (and ฎ ฏ with a lower vowel, 0.43 em, clear a line
+ * that has no stacked mark right under them); the serif's marks reach 1.06 and 0.29 em.
+ */
+export const HEAD_THAI = { leadLH: 1.3, placeLH: 1.36 } as const
+/** The headline's leading for a card: HEAD, or its script's (Chinese, Japanese and Korean; Thai). */
+export function headLeading(spec: Pick<CardSpec, 'cjk' | 'thai'>): { leadLH: number; placeLH: number } {
+  return spec.cjk ? HEAD_CJK : spec.thai ? HEAD_THAI : HEAD
 }
+/** Whether each text part of the headline is one phrase on one line, never wrapped (HEAD_CJK, HEAD_THAI). */
+export const headByPhrase = (spec: Pick<CardSpec, 'cjk' | 'thai'>): boolean => !!(spec.cjk || spec.thai)
 
 /**
  * The headline's tracking in em, by script, as the page's --track-display (src/styles/scripts.css): Latin −0.02,
- * Cyrillic's denser lowercase −0.015, CJK −0.01, Arabic none (tracking breaks its joins). The place's serif −0.01, none
- * in Arabic. Every renderer of the card reads these, so the preview, the PNG and the unfurl agree.
+ * Cyrillic's denser lowercase −0.015, CJK −0.01, Arabic and Thai none (tracking breaks Arabic's joins, and moves a Thai
+ * letter out from under the marks and the sara am that sit over it). The place's serif −0.01, none in Arabic and Thai.
+ * Every renderer of the card reads these, so the preview, the PNG and the unfurl agree.
  */
 export function headTracking(locale: Locale): { lead: number; place: number } {
   const script = LOCALE_INFO[locale].script
-  if (script === 'arabic') return { lead: 0, place: 0 }
+  if (script === 'arabic' || script === 'thai') return { lead: 0, place: 0 }
   return { lead: script === 'cyrillic' ? -0.015 : script === 'cjk' ? -0.01 : -0.02, place: -0.01 }
 }
 
@@ -142,6 +154,63 @@ export function headTracking(locale: Locale): { lead: number; place: number } {
  */
 const SHAPED = /[\u0590-\u08FF\u0900-\u0DFF\u0E00-\u0FFF\u1000-\u109F\u1780-\u17FF\uFB1D-\uFDFF\uFE70-\uFEFF]/
 export const needsShaping = (text: string): boolean => SHAPED.test(text)
+
+/**
+ * Whether a card in `locale` tracks its mono rows and readouts at all. A Thai card tracks nothing, as its page does
+ * (scripts.css sets every letter-spacing to none for Thai): a row is Thai words beside Latin names and numbers, and one
+ * half tracked beside one that cannot be reads as two settings.
+ */
+export const cardTracked = (locale: Locale): boolean => LOCALE_INFO[locale].script !== 'thai'
+
+/** Thai letters, signs and digits. */
+const THAI_RUN = /[\u0e00-\u0e7f]+/g
+/** Never at a line's start: a mark, the repetition sign ๆ, the abbreviation sign ฯ; nor after a no-break space. */
+const THAI_NO_START = /^[\p{M}\u0e2f\u0e46\u00a0\u2007\u202f]/u
+const GLUE_END = /[\u00a0\u2007\u202f]$/
+let thaiWords: { segment(text: string): Iterable<{ segment: string }> } | null | undefined
+
+/**
+ * The pieces a line of `text` may break between, for satori (api/_lib/card.ts): its words at breaking spaces, and each
+ * run of Thai cut into the words Intl.Segmenter's dictionary finds; `spaced` marks a piece a space came before. null
+ * for text with no Thai (satori breaks it itself, as it always has) and where a runtime has no segmenter.
+ *
+ * Why: satori breaks lines by Unicode's rules alone, so never inside a run of Thai, while the browser's preview breaks
+ * Thai between words by its dictionary and the canvas by this same segmenter (src/ui/share/card.ts wrap): a line under
+ * the headline, or a long place, ran out of the unfurl only. A zero-width space between the words would say the same
+ * in one string, but satori's HarfBuzz fails on a run that holds one (or a zero-width non-joiner: "Unexpected end of
+ * JSON input", satori 0.33.5), so the card sets the pieces as wrapping boxes instead.
+ */
+export function thaiPieces(text: string): { text: string; spaced: boolean }[] | null {
+  if (!/[\u0e00-\u0e7f]/.test(text)) return null
+  if (thaiWords === undefined) {
+    const S = (Intl as { Segmenter?: new (l: string, o: { granularity: 'word' }) => { segment(t: string): Iterable<{ segment: string }> } }).Segmenter
+    try {
+      thaiWords = S ? new S('th', { granularity: 'word' }) : null
+    } catch {
+      thaiWords = null
+    }
+  }
+  const seg = thaiWords
+  if (!seg) return null
+  const out: { text: string; spaced: boolean }[] = []
+  for (const word of text.split(/[^\S\u00a0\u2007\u202f]+/).filter(Boolean)) {
+    let first = true
+    const push = (piece: string) => {
+      const prev = out[out.length - 1]
+      if (!first && prev && (THAI_NO_START.test(piece) || GLUE_END.test(prev.text))) prev.text += piece
+      else out.push({ text: piece, spaced: first && out.length > 0 })
+      first = false
+    }
+    let at = 0
+    for (const m of word.matchAll(THAI_RUN)) {
+      if (m.index > at) push(word.slice(at, m.index))
+      for (const { segment } of seg.segment(m[0])) push(segment)
+      at = m.index + m[0].length
+    }
+    if (at < word.length) push(word.slice(at))
+  }
+  return out
+}
 
 // ── Spec ────────────────────────────────────────────────────────────────────────────────────
 
@@ -260,6 +329,8 @@ export interface CardSpec {
   size: number
   /** A Chinese, Japanese or Korean headline: HEAD_CJK's leading, and each text part on one line (see HEAD_CJK) */
   cjk?: true
+  /** A Thai headline: HEAD_THAI's leading, and each text part on one line (see HEAD_THAI) */
+  thai?: true
   readouts: Readout[]
   /** Readout value size, px (default CARD_FS.readout; four columns use a smaller one) */
   readoutSize?: number
@@ -428,7 +499,7 @@ export function accentText(head: Rich, locale: Locale): string {
  * app fetches it ahead of a press (src/ui/share/measure.ts). The server card (api/og.tsx) and the tests (their setup
  * file) hand it in up front.
  */
-export type CardMeasure = Pick<typeof Measure, 'textPx' | 'widestPiecePx'>
+export type CardMeasure = Pick<typeof Measure, 'textPx' | 'widestPiecePx' | 'unbreakable' | 'subEm'>
 let measure: CardMeasure | undefined
 export function provideCardMeasure(m: CardMeasure): void {
   measure = m
@@ -441,6 +512,8 @@ function measured(): CardMeasure {
 }
 const textPx: CardMeasure['textPx'] = (...a) => measured().textPx(...a)
 const widestPiecePx: CardMeasure['widestPiecePx'] = (...a) => measured().widestPiecePx(...a)
+const unbreakable: CardMeasure['unbreakable'] = (t) => measured().unbreakable(t)
+const subEm: CardMeasure['subEm'] = (t) => measured().subEm(t)
 
 /** The smallest headline: every size search stops here (a longer word is cut short instead: fittedPlace). */
 export const HEAD_MIN = 36
@@ -453,7 +526,8 @@ const NARROW_LETTER = /(?![\u1100-\u11ff\u2e80-\u9fff\uac00-\ud7af\uf900-\ufaff\
  * tracking, measured with the faces' own widths (cardMeasure.ts). The browser, the canvas and satori all set a word
  * wider than the column alone on its line and let it run out of the card («Visakhapatnam.» at 84 px, a satellite's
  * name in capitals), whatever the line counts said. A CJK text part is one line whatever its length (HEAD_CJK): it is
- * measured whole, when it holds a Latin name (cjkEm alone sizes the rest, as it always has).
+ * measured whole, when it holds a Latin name (cjkEm alone sizes the rest, as it always has). A Thai text part is
+ * measured whole by headlineSizeThai.
  */
 export function headlineFits(head: Rich, locale: Locale, S: number, cjk = false): boolean {
   const P = S * HEAD.placeScale
@@ -538,10 +612,56 @@ export function headlineSizeCjk(head: Rich, sub?: string, locale?: Locale): numb
   return 36
 }
 
+/** How many lines `pieces` take in the column (greedy), each `px` wide, `space` between two that a space parted. */
+function linesOfPieces(text: string, px: (t: string) => number): number {
+  const space = px(' ')
+  let lines = 0
+  let w = 0
+  for (const word of text.split(/[^\S\u00a0\u2007\u2009\u202f]+/).filter(Boolean)) {
+    unbreakable(word).forEach((piece, i) => {
+      const gap = i ? 0 : space
+      const ww = px(piece)
+      if (lines && w + gap + ww <= PANEL.w) w += gap + ww
+      else {
+        lines++
+        w = ww
+      }
+    })
+  }
+  return lines
+}
+
+/**
+ * A Thai headline's size: the largest (84 px down, in 2 px steps) at which every text part fits one line of the column
+ * in the display's cut (cardMeasure.ts: the Thai cut's advances, the brand face's for a satellite's name), the place
+ * takes two lines at most with no word wider than the column, and the whole block at HEAD_THAI's leading, with the
+ * line under it, fits its band.
+ */
+export function headlineSizeThai(head: Rich, sub?: string, locale: Locale = 'th'): number {
+  const texts = head.filter((p): p is string => typeof p === 'string').map((t) => t.trim()).filter(Boolean)
+  const places = head.filter(isAccent).map((p) => plain(p.accent).trim())
+  // The line under the headline wraps between words wherever a line ends: one line more than its width alone needs
+  // once it is over 85 % of a line (a line never ends inside a word).
+  const subLines = sub ? Math.ceil((subEm(sub) * CARD_FS.sub) / (PANEL.w * 0.85)) : 0
+  const subH = sub ? HEAD.subGap + subLines * CARD_FS.sub * HEAD.subLH : 0
+  for (let S = 84; S > HEAD_MIN; S -= 2) {
+    const P = S * HEAD.placeScale
+    if (texts.some((t) => textPx(t, 'display', S, 0, locale) > PANEL.w)) continue
+    if (!headlineFits(head.filter(isAccent), locale, S)) continue
+    const placeLines = places.map((t) => linesOfPieces(t, (x) => textPx(x, 'serif', P, 0, locale)))
+    if (placeLines.some((n) => n > 2)) continue
+    const blocks = texts.length + places.length
+    const h = texts.length * S * HEAD_THAI.leadLH + placeLines.reduce((a, n) => a + n * P * HEAD_THAI.placeLH, 0) + Math.max(0, blocks - 1) * P * HEAD.placeGap + subH
+    if (h <= PANEL.headBottom - PANEL.headTop - 8) return S
+  }
+  return HEAD_MIN
+}
+
 /** The headline's size and script flags for a card in `locale` (English and every other script: headlineSize). */
-function headSizing(locale: Locale, head: Rich, lead: string, sub?: string): { size: number; cjk?: true } {
+function headSizing(locale: Locale, head: Rich, lead: string, sub?: string): { size: number; cjk?: true; thai?: true } {
   const script = LOCALE_INFO[locale].script
   if (script === 'cjk') return { size: headlineSizeCjk(head, sub, locale), cjk: true }
+  if (script === 'thai') return { size: headlineSizeThai(head, sub, locale), thai: true }
   // A word wider than the column steps the size down until it fits (2 px at a time, so it stays as large as it can).
   let S = headlineSize(lead, accentText(head, locale))
   while (S > HEAD_MIN && !headlineFits(head, locale, S)) S -= 2

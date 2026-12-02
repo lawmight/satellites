@@ -42,7 +42,7 @@ describe('optional chunks', () => {
   it('makes every language’s switch (`ready`) a quiet download of its table', async () => {
     const readies = Object.entries(LOCALES).filter(([, m]) => m.ready)
     const locales = readies.map(([path]) => /\.\/(.+)\/index\.ts$/.exec(path)![1]).sort()
-    expect(locales).toEqual(['de', 'fa', 'hu', 'it', 'ru', 'uk', 'vi'])
+    expect(locales).toEqual(['de', 'hu', 'it', 'ru', 'th', 'uk', 'vi'])
     for (const [path, m] of readies) {
       const switching = m.ready!()
       expect([path, isQuietFailure(SAFARI, quiet()), quiet()?.has(TABLE_CHUNK)]).toEqual([path, true, true])

@@ -50,14 +50,16 @@
   two more places, and 0031 where a search's wait went: eight numbers on `results`, from a quarter of tabs,
   `searchLegs` in `src/app/telemetry.ts`, on the admin page beside SPEED). A new enum value (a search source, an
   action) is silently stored as null until a migration adds it. So is a tab's language: `log_events` lists the app's
-  locales (latest definition in `supabase/migrations/0032_*`, which put Hungarian in Hindi's place), and
+  locales (latest definition in `supabase/migrations/0033_*`, which put Thai in Persian's place, as 0032 put Hungarian
+  in Hindi's), and
   `api/e.test.ts` fails until that list is `LOCALES` letter for letter, so a locale added or removed needs a migration.
   A language the app no longer speaks keeps its stored tabs: the admin page names it as retired
   (`RETIRED_LANGUAGES` in `src/admin/format.ts`).
 - A migration can be tried without production: PostgreSQL 16 is in cloud containers (`/usr/lib/postgresql/16/bin`,
   run as `postgres`, data outside `/tmp`). Every migration applies in order given roles `anon`, `authenticated`,
-  `service_role`, schema `extensions` with pgcrypto, an `auth` schema (`users`, `role()`, `uid()`, `jwt()`) and a
-  stand-in `cron` schema (`job`, `schedule`, `unschedule`, `alter_job`); `admin_stats_compute` then hashes the same as
+  `service_role`, schema `extensions` with pgcrypto, an `auth` schema (`users` with `email_confirmed_at` and
+  `is_anonymous`, `role()`, `uid()`, `jwt()`), a stand-in `cron` schema (`job`, `schedule`, `unschedule`, `alter_job`)
+  and a `pg_cron` extension that is only a control file and an empty script (0005 creates the extension); `admin_stats_compute` then hashes the same as
   production's, and the tests run as on production (`begin; <migration>; <test>; rollback`).
 - Shares keep a capture only from an allow-list of collections in `create_share` (latest definition in
   `supabase/migrations/0012_*`, which adds Sentinel-1 radar); an unknown collection is dropped and the share made

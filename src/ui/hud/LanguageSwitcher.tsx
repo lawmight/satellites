@@ -46,14 +46,16 @@ const columnsFor = (width: number, height: number) => (width >= WIDE || height <
  * By how much each language is used, most first (owner, 2026-11-29), so most readers find theirs in the first column:
  * the tabs shown in each language over the week to 2026-11-29 (the admin page's TABS BY LANGUAGE: en 336,136, de
  * 13,595, fr 9,576, ru 6,833, nl 5,132, es 3,850, pl 3,366, pt-BR 2,258, tr 1,995, it 1,553, zh-Hans 1,250, uk 1,122,
- * vi 385, fa 366, ar 265, ja 159, zh-Hant 139, ko 78, id 72). Two places are not the count's: Hungarian, new that
- * day, stands where its browsers' tabs put it (36,142 that week, second only to English), and Traditional Chinese
- * stands right after Simplified, so a reader of either finds both together. The order is fixed here, not read from
- * the stats: the menu must not wait on a request, nor move under a returning reader. Count again when it has drifted.
+ * vi 385, ar 265, ja 159, zh-Hant 139, ko 78, id 72). Three places are not the count's: Hungarian, new that day,
+ * stands where its browsers' tabs put it (36,142 that week, second only to English); Traditional Chinese stands
+ * right after Simplified, so a reader of either finds both together; and Thai, which took Persian's place on
+ * 2026-12-01, stands last, where its browsers' tabs put it (421 in the week before, fewer than any language here was
+ * shown in that week). The order is fixed here, not read from the stats: the menu must not wait on a request, nor
+ * move under a returning reader. Count again when it has drifted.
  */
 export const ORDER: readonly Locale[] = [
   'en', 'hu', 'de', 'fr', 'ru', 'nl', 'es', 'pl', 'pt-BR', 'tr',
-  'it', 'zh-Hans', 'zh-Hant', 'uk', 'vi', 'fa', 'ar', 'ja', 'ko', 'id',
+  'it', 'zh-Hans', 'zh-Hant', 'uk', 'vi', 'ar', 'ja', 'ko', 'id', 'th',
 ]
 
 /**

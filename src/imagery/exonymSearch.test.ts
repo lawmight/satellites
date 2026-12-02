@@ -10,14 +10,14 @@ import deExonyms from '@/i18n/de/exonyms'
 import itExonyms from '@/i18n/it/exonyms'
 import ukExonyms from '@/i18n/uk/exonyms'
 import ruExonyms from '@/i18n/ru/exonyms'
-import faExonyms from '@/i18n/fa/exonyms'
 import huExonyms from '@/i18n/hu/exonyms'
+import thExonyms from '@/i18n/th/exonyms'
 import deNames from '@/i18n/de/exonyms.gen'
 import itNames from '@/i18n/it/exonyms.gen'
 import ukNames from '@/i18n/uk/exonyms.gen'
 import ruNames from '@/i18n/ru/exonyms.gen'
-import faNames from '@/i18n/fa/exonyms.gen'
 import huNames from '@/i18n/hu/exonyms.gen'
+import thNames from '@/i18n/th/exonyms.gen'
 import { exonymSearch, typedKey } from './exonymSearch'
 import type { Place } from '@/types'
 import { displayLabel, displaySublabel, reversePlace, searchPlaces } from './geocode'
@@ -50,7 +50,7 @@ function serveFiles() {
 }
 
 /** Each language's own countries, as its namespace gives them (a name at home leads the same name abroad). */
-const HOME = { de: deExonyms, it: itExonyms, uk: ukExonyms, ru: ruExonyms, vi: viExonyms, fa: faExonyms, hu: huExonyms }
+const HOME = { de: deExonyms, it: itExonyms, uk: ukExonyms, ru: ruExonyms, vi: viExonyms, hu: huExonyms, th: thExonyms }
 
 const as = async (locale: keyof typeof HOME, names?: string) => {
   const { home, umlauts } = HOME[locale]
@@ -65,17 +65,19 @@ describe('typedKey', () => {
     expect([typedKey('Győr'), typedKey('Bécs'), typedKey('Újvidék')]).toEqual(['gyor', 'becs', 'ujvidek']) // ő, é, Ú, í
     expect(typedKey('Москва')).toBe(typedKey('МОСКВА'))
     expect(typedKey('Кам’янське')).toBe(typedKey("Кам'янське"))
-    expect(typedKey('كرج')).toBe(typedKey('کرج')) // Arabic kaf, Persian kaf
-    expect(typedKey('يزد')).toBe(typedKey('یزد'))
-    expect(typedKey('می\u200cشود')).toBe(typedKey('میشود')) // the zero-width non-joiner
-    // As keyboards type them: Persian without its madda or hamza, Ukrainian on a Russian layout or with a Latin i.
-    expect(typedKey('اسلام اباد')).toBe(typedKey('اسلام آباد'))
-    expect(typedKey('اذربایجان')).toBe(typedKey('آذربایجان'))
-    expect(typedKey('قایم شهر')).toBe(typedKey('قائم شهر'))
+    // As keyboards type them: Ukrainian on a Russian layout or with a Latin i.
     expect(typedKey('харкив')).toBe(typedKey('Харків'))
     expect(typedKey('Кривий Рiг')).toBe(typedKey('Кривий Ріг'))
     expect(typedKey('Белгород')).toBe(typedKey('Бєлгород'))
     expect(typedKey('Hanoi')).toBe('hanoi') // Latin stays Latin
+    // Thai as it is typed: a tone mark, ์ or ็ more or less, a zero-width space an input method leaves, sara am as two
+    // signs (with a tone mark between them or after), ๅ for า, two เ for แ, and ฯ ending the word.
+    expect(typedKey('เท็กซัส')).toBe(typedKey('เทกซัส'))
+    expect(typedKey('เชียงใหม')).toBe(typedKey('เชียงใหม่'))
+    expect(typedKey('เชียง\u200bใหม่')).toBe(typedKey('เชียงใหม่'))
+    expect([typedKey('ลํา\u0e1bาง'), typedKey('นํ้าพอง'), typedKey('นำ้พอง')]).toEqual([typedKey('ลำปาง'), typedKey('น้ำพอง'), typedKey('น้ำพอง')])
+    expect([typedKey('เเม่สอด'), typedKey('ชลบุรๅ')]).toEqual([typedKey('แม่สอด'), typedKey('ชลบุรา')])
+    expect(typedKey('กรุงเทพฯ')).toBe(typedKey('กรุงเทพ'))
   })
 })
 
@@ -109,8 +111,8 @@ describe('exonymSearch', () => {
   })
 
   it('finds a region by its own label too', () => {
-    const r = exonymSearch('IR:Qom=قم;*Qom Province=قم;#Qom Province=استان قم', 'استان قم', key)
-    expect(r.map((a) => [a.key, a.kind, a.exact])).toEqual([['qom province', 'region', true]])
+    const r = exonymSearch('US:New York City=Нью-Йорк;*New York=Нью-Йорк;#New York=Штат Нью-Йорк', 'Штат Нью-Йорк', key)
+    expect(r.map((a) => [a.key, a.kind, a.exact])).toEqual([['new york', 'region', true]])
   })
 
   it('finds a German name typed without its umlauts', () => {
@@ -159,8 +161,6 @@ describe('searching in the visitor’s own names (real data)', () => {
     const nhaTrang = await searchLocal('Nhà Trắng', undefined, 6, exonymAlternates('Nhà Trắng', countryName), exonymHome())
     expect(nhaTrang.filter((r) => r.name === 'White House').map((r) => r.kind)).toEqual(['l'])
     expect(await first('Luân Đôn')).toMatchObject({ name: 'London', cc: 'GB' }) // not Tower Bridge, Cầu Tháp Luân Đôn
-    await as('fa', faNames)
-    expect(await first('لندن')).toMatchObject({ name: 'London', cc: 'GB' }) // not Heathrow, فرودگاه هیترو لندن
   })
 
   it('answers a Cyrillic query offline when the table knows the place, and asks the network when it does not', async () => {
@@ -177,15 +177,12 @@ describe('searching in the visitor’s own names (real data)', () => {
     expect(files.network().length).toBeGreaterThan(0)
   })
 
-  it('in Ukrainian and Persian too, with the place shown in that language', async () => {
+  it('in Ukrainian too, with the place shown in that language', async () => {
     serveFiles()
     await as('uk', ukNames)
-    expect(displayLabel((await searchPlaces('Харків'))[0])).toBe('Харків')
-    await as('fa', faNames)
-    const tehran = (await searchPlaces('تهران'))[0]
-    expect(tehran).toMatchObject({ label: 'Tehran', countryCode: 'ir' })
-    expect(displayLabel(tehran)).toBe('تهران')
-    expect((await searchPlaces('كرج'))[0]).toMatchObject({ label: 'Karaj' }) // typed with the Arabic kaf
+    const kharkiv = (await searchPlaces('Харків'))[0]
+    expect(kharkiv).toMatchObject({ label: 'Kharkiv', countryCode: 'ua' })
+    expect(displayLabel(kharkiv)).toBe('Харків')
   })
 
   it('reads a Latin query’s own files while the names download, and shows nothing before they are in', async () => {
@@ -281,9 +278,6 @@ describe('searching in the visitor’s own names (real data)', () => {
     await as('ru', ruNames)
     const murmansk = await first('Мурманск')
     expect([murmansk.label, murmansk.kind, displayLabel(murmansk)]).toEqual(['Murmansk', undefined, 'Мурманск'])
-    await as('fa', faNames)
-    expect(displayLabel(await first('اسلام اباد'))).toBe('اسلام\u200cآباد') // typed without its madda
-    expect(await first('قدس')).toMatchObject({ label: 'Jerusalem' }) // not Shahr-e Qods, شهر قدس
     expect(files.network()).toEqual([])
   })
 
@@ -314,9 +308,62 @@ describe('searching in the visitor’s own names (real data)', () => {
     const paracels = await searchPlaces('Hoàng Sa')
     expect(paracels[0]).toMatchObject({ countryCode: 'vn' })
     expect(paracels.slice(0, 4).some((p) => p.lat === 16.5 && p.lon === 112)).toBe(true)
-    await as('fa', faNames)
-    for (const [q, name] of [['غزه', 'غزه'], ['تخت جمشید', 'تخت جمشید'], ['آلماتی', 'آلماتی'], ['کیش', 'کیش']]) expect([q, await shown(q)]).toEqual([q, name])
     expect(files.network()).toEqual([])
+  })
+
+  it('in Thai: answered offline, a town and its province as two rows, a name with or without its class noun', async () => {
+    const files = serveFiles()
+    const first = async (q: string) => (await searchPlaces(q))[0]
+    const read = (p: Place) => `${displayLabel(p)} · ${displaySublabel(p) ?? ''}`
+    setBundleForTests('th', { exonyms: { ...thExonyms, names: thNames, load: undefined } })
+    await ensureExonyms()
+    // Bangkok by its full name, however it is typed: the short forms start it, บางกอก and กทม are search names.
+    for (const q of ['กรุงเทพ', 'กรุงเทพฯ', 'กรุงเทพมหานคร', 'บางกอก', 'กทม'])
+      expect([q, (await first(q)).label, displayLabel(await first(q))]).toEqual([q, 'Bangkok', 'กรุงเทพมหานคร'])
+    // The town, then its province under a label of its own, where the offline list has a row for the province (it has
+    // one only where the province's English name is not its capital's: Nonthaburi, Buriram, Lopburi, Ranong); a where
+    // line names the province bare.
+    for (const [q, town, province] of [
+      ['นนทบุรี', 'นนทบุรี · นนทบุรี, ไทย', 'จังหวัดนนทบุรี · ไทย'],
+      ['บุรีรัมย์', 'บุรีรัมย์ · บุรีรัมย์, ไทย', 'จังหวัดบุรีรัมย์ · ไทย'],
+    ]) {
+      const rows = (await searchPlaces(q)).slice(0, 2)
+      expect([q, rows.map((p) => p.kind), rows.map(read)]).toEqual([q, [undefined, 'region'], [town, province]])
+    }
+    expect(read(await first('จังหวัดระนอง'))).toBe('จังหวัดระนอง · ไทย')
+    expect((await searchPlaces('เชียงใหม่')).slice(0, 2).map(read)).toEqual(['เชียงใหม่ · ไทย', 'ท่าอากาศยานเชียงใหม่ · เชียงใหม่, ไทย'])
+    expect(read(await first('หาดใหญ่'))).toBe('หาดใหญ่ · สงขลา, ไทย')
+    expect(files.network()).toEqual([])
+    // Abroad, in the Royal Society's spelling and in the popular one (search only).
+    for (const [q, label, shown] of [
+      ['ลอนดอน', 'London', 'ลอนดอน'],
+      ['มอสโก', 'Moscow', 'มอสโก'],
+      ['มอสโคว์', 'Moscow', 'มอสโก'],
+      ['โอซาก้า', 'Osaka', 'โอซากะ'],
+      ['ซานฟรานซิสโก', 'San Francisco', 'แซนแฟรนซิสโก'],
+      ['กือยิว', 'Kyiv', 'เคียฟ'],
+      ['เท็กซัส', 'Texas', 'รัฐเทกซัส'],
+    ])
+      expect([q, (await first(q)).label, displayLabel(await first(q))]).toEqual([q, label, shown])
+    expect(read(await first('ลอนดอน'))).toBe('ลอนดอน · อังกฤษ, สหราชอาณาจักร')
+    // A name without the class noun Thai writes before it finds the region, the sea, the island.
+    for (const [q, label] of [['แคลิฟอร์เนีย', 'California'], ['รัฐแคลิฟอร์เนีย', 'California'], ['เมดิเตอร์เรเนียน', 'Mediterranean Sea'], ['อันดามัน', 'Andaman Sea'], ['ฉนวนกาซา', 'Gaza Strip']])
+      expect([q, (await first(q)).label]).toEqual([q, label])
+    // Under a Thai label, a part of the where line the table cannot name is left out rather than shown in Latin letters
+    // (the list files Venice under Veneto, which the table does not name).
+    expect([(await first('เวนิส')).sublabel, read(await first('เวนิส'))]).toEqual(['Veneto, Italy', 'เวนิส · อิตาลี'])
+    // Everyday names and a former one: search only.
+    for (const [q, shown] of [['โคราช', 'นครราชสีมา'], ['สมุย', 'เกาะสมุย'], ['สนามบินสุวรรณภูมิ', 'ท่าอากาศยานสุวรรณภูมิ'], ['ไซ่ง่อน', 'นครโฮจิมินห์']])
+      expect([q, displayLabel(await first(q))]).toEqual([q, shown])
+    // The war zones and Crimea, and Cambodia's Preah Vihear province by today's common Thai name, in Cambodia.
+    expect([read(await first('เวสต์แบงก์')), read(await first('ไครเมีย')), read(await first('พระวิหาร'))]).toEqual([
+      'เวสต์แบงก์ · ดินแดนปาเลสไตน์',
+      'ไครเมีย · ยูเครน',
+      'จังหวัดพระวิหาร · กัมพูชา',
+    ])
+    // A country by the browser's name, and by the one Thai speakers type.
+    expect(await first('ญี่ปุ่น')).toMatchObject({ label: 'Japan', countryCode: 'jp' })
+    expect(await first('พม่า')).toMatchObject({ countryCode: 'mm' })
   })
 
   it('in Hungarian: its names next door with today’s country, typed with or without accents (hu.md §8.4)', async () => {
@@ -467,7 +514,6 @@ describe('searching in the visitor’s own names (real data)', () => {
     const asks: [keyof typeof HOME, string, string[]][] = [
       ['ru', ruNames, ['Палестина', 'Палестинские территории']],
       ['uk', ukNames, ['Палестина']],
-      ['fa', faNames, ['فلسطین']],
       ['it', itNames, ['Palestina']],
       ['hu', huNames, ['Palesztina', 'Palesztin Autonómia']],
       ['de', deNames, ['Palästina', 'Palästinensische Autonomiegebiete']],

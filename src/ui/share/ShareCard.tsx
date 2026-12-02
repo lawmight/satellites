@@ -29,7 +29,9 @@ import {
   CARD_COLOR,
   CARD_FS,
   HEAD,
-  HEAD_CJK,
+  cardTracked,
+  headByPhrase,
+  headLeading,
   headTracking,
   PANEL,
   TONE_COLOR,
@@ -66,12 +68,15 @@ export function ShareCard({ spec: given }: { spec: CardSpec }) {
   // Between two blocks of the headline: the place's clear space above it (or below it, when the place comes first).
   const blockGap = (i: number) => (i ? P * HEAD.placeGap : undefined)
   const track = headTracking(spec.locale)
+  // Chinese, Japanese, Korean and Thai: each text part one phrase on one line, at their leading (HEAD_CJK, HEAD_THAI)
+  const lh = headLeading(spec)
+  const byPhrase = headByPhrase(spec)
 
   return (
     // The wrap's height is CSS (aspect-ratio 1200 : 630 on its content box), so layout never waits on `k`: only the
     // card's scale (a transform) does.
     <div ref={wrapRef} className={s.wrap}>
-      <div className={s.card} style={{ width: CARD_W, height: CARD_H, transform: `scale(${k})` }} aria-hidden>
+      <div className={cx(s.card, !cardTracked(spec.locale) && s.untracked)} style={{ width: CARD_W, height: CARD_H, transform: `scale(${k})` }} aria-hidden>
         {spec.plate.kind === 'image' ? <ImagePlateView plate={spec.plate} locale={spec.locale} /> : <PlanView plan={spec.plate} locale={spec.locale} />}
         <div className={s.divider} style={{ left: PLATE }} />
 
@@ -84,17 +89,16 @@ export function ShareCard({ spec: given }: { spec: CardSpec }) {
         <div className={s.head} style={{ left: PANEL.x, top: PANEL.headTop, width: PANEL.w, height: PANEL.headBottom - PANEL.headTop }}>
           {spec.head.map((part, i) =>
             isAccent(part) ? (
-              <div key={i} className={s.place} style={{ fontSize: P, lineHeight: (spec.cjk ? HEAD_CJK : HEAD).placeLH, marginTop: blockGap(i), letterSpacing: track.place * P }}>
+              <div key={i} className={s.place} style={{ fontSize: P, lineHeight: lh.placeLH, marginTop: blockGap(i), letterSpacing: track.place * P }}>
                 {part.accent.map((q, j) => (
                   <Fragment key={j}>{plain([q])}</Fragment>
                 ))}
               </div>
             ) : (
-              // Chinese, Japanese, Korean: each text part one phrase on one line, at their leading (HEAD_CJK)
               <div
                 key={i}
                 className={s.lead}
-                style={{ fontSize: S, lineHeight: (spec.cjk ? HEAD_CJK : HEAD).leadLH, letterSpacing: track.lead * S, marginTop: blockGap(i), whiteSpace: spec.cjk ? 'nowrap' : undefined }}
+                style={{ fontSize: S, lineHeight: lh.leadLH, letterSpacing: track.lead * S, marginTop: blockGap(i), whiteSpace: byPhrase ? 'nowrap' : undefined }}
               >
                 {plain([part])}
               </div>

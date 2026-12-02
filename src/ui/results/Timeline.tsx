@@ -81,7 +81,8 @@ const SHARES_COMPACT = [0.55, 0.45]
 
 /**
  * The three label lanes' least height (`--lane-min` on the plot, Timeline.module.css): 0 in most scripts. Where a
- * script's marks rise and hang further (Vietnamese's stacked Ể under a Q's tail, Arabic's shadda), a short strip's
+ * script's marks rise and hang further (Vietnamese's stacked Ể under a Q's tail, Arabic's shadda, Thai's tone mark
+ * over an upper vowel under the lower vowel of the line above), a short strip's
  * 20 % lanes (11.8 px at 1280 × 800) brought one label's ink to its neighbour's; those lanes take the room from the
  * photographs' lane, which never gets smaller than they are, nor than PHOTO_LANE_MIN: in a shorter strip (no desktop
  * has one: it keeps 132 px, results.module.css) they get what that leaves, never less than their share.
@@ -548,7 +549,8 @@ export function Timeline({ model, selectedId, onSelect, compact = false, index =
 
 /**
  * The width of an axis label as the page draws it, for a script whose letters are not one mono cell each: CJK's are two
- * cells wide, Arabic's join (counted as characters, a day that fits was blanked). null for Latin and Cyrillic, whose mono faces are fixed-width: the cell count is exact
+ * cells wide, Arabic's join (counted as characters, a day that fits was blanked), Thai's vowels and tone marks sit over
+ * and under their letter and take no width. null for Latin and Cyrillic, whose mono faces are fixed-width: the cell count is exact
  * enough there, and English is unchanged. Measured again when a web font finishes loading.
  */
 function useLabelWidth(ref: RefObject<HTMLDivElement | null>, locale: Locale): ((text: string) => number) | null {

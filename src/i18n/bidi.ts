@@ -1,5 +1,5 @@
 /**
- * Isolating left-to-right runs inside Arabic and Persian copy. Both catalogs build plain strings for the DOM, where a
+ * Isolating left-to-right runs inside Arabic copy. The catalog builds plain strings for the DOM, where a
  * Latin label (a place, a zone, a satellite) or a coordinate pair next to right-to-left words is reordered by the bidi
  * algorithm («23.5000°N 12.5000°E» read «N 12.5000°E°23.5000»). One test for "is this already right to left" serves
  * both languages: the whole Arabic script (\p{Script=Arabic}: the base block, its supplements and extensions, and the

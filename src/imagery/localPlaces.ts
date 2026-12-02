@@ -252,16 +252,15 @@ function spelledOut(name: string, cc: string, locale: Locale): string {
  * hamlet of that name. Three rules settle the names a language shares between places: a place named exactly so in
  * the language's `home` countries leads one abroad (HOME_BONUS: Thái Nguyên is the Vietnamese city, not Taiyuan), and
  * every place the query only starts; a town leads the region the visitor reads by the same name (`namesOf`, the
- * names shown: Qom the city, then the province; Huế, then the province), however either was found; and a place whose
- * name is the query as typed, accents and all, leads one whose name only folds to it (Nha Trang the city, not Nhà
- * Trắng, the White House). An old name's landmark
- * row (Kiev, Peking: how the list finds the city by it in English) gives way to the city an alternate names at its spot
- * (Kyiv for an Italian's Kiev, Peking for a German's). A query with no Latin key (Cyrillic, Persian) is
- * answered by the alternates alone; with none, []. `variants` are the query as the language also types it, matched as
- * the query is (Muenster for Münster: ./exonyms.ts exonymVariants). `ownArea` says where the language's readers hold
- * the land to be their own though the data files it elsewhere or nowhere (./exonyms.ts exonymContested: the Paracels
- * and Spratlys for Vietnamese): a place there named exactly so leads every place of that name abroad, as one at home
- * does («Trường Sa» is the Spratlys first, then Changsha, which Vietnamese also calls Trường Sa).
+ * names shown: Huế the city, then the province), however either was found; and a place whose name is the query as
+ * typed, accents and all, leads one whose name only folds to it (Nha Trang the city, not Nhà Trắng, the White House).
+ * An old name's landmark row (Kiev, Peking: how the list finds the city by it in English) gives way to the city an
+ * alternate names at its spot (Kyiv for an Italian's Kiev, Peking for a German's). A query with no Latin key
+ * (Cyrillic) is answered by the alternates alone; with none, []. `variants` are the query as the language also types
+ * it, matched as the query is (Muenster for Münster: ./exonyms.ts exonymVariants). `ownArea` says where the language's
+ * readers hold the land to be their own though the data files it elsewhere or nowhere (./exonyms.ts exonymContested:
+ * the Paracels and Spratlys for Vietnamese): a place there named exactly so leads every place of that name abroad, as
+ * one at home does («Trường Sa» is the Spratlys first, then Changsha, which Vietnamese also calls Trường Sa).
  */
 export async function searchLocal(
   query: string,

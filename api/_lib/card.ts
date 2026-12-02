@@ -18,6 +18,10 @@
  * Vietnamese card names its own first, for every letter, as its page does), so Ukrainian, Russian, Vietnamese and their
  * place names are set as the app sets them; a Chinese, Japanese or Korean card carries its language (`lang`), so its
  * Han characters take that language's forms.
+ *
+ * Thai is set in its own cut of each role after the brand faces (fonts.ts), untracked everywhere (cardTracked), its
+ * headline by phrase at its own leading (HEAD_THAI), and the text satori may wrap (the place, the line under the
+ * headline) is set word by word in boxes that wrap (thaiPieces): satori does not break a run of Thai otherwise.
  */
 import type { CSSProperties, ReactElement } from 'react'
 import { readFile } from 'node:fs/promises'
@@ -31,8 +35,12 @@ import {
   CHIP_BOX,
   DEFAULT_CARD_ALT,
   HEAD,
-  HEAD_CJK,
+  HEAD_THAI,
+  cardTracked,
+  headByPhrase,
+  headLeading,
   headTracking,
+  thaiPieces,
   PANEL,
   PLATE,
   TONE_COLOR,
@@ -56,6 +64,7 @@ import { DEFAULT_LOCALE, LOCALE_INFO, type Locale, type Script } from './i18n/lo
 import { isAccent, plain, type Rich } from './i18n/parts.js'
 import { capsExceptUnits } from './i18n/units.js'
 import { bundled } from './bundled.js'
+import { textPx } from './cardMeasure.js'
 import { cardFamily } from './fonts.js'
 import { WORDMARK_ASPECT, wordmarkSvg } from './wordmark.js'
 import { box, h, type Child } from './h.js'
@@ -69,7 +78,9 @@ export { CARD_H, CARD_W, PLATE, niceLength }
  * except its units ("10 m", "1 km": ./i18n/units.ts), so satori's own text-transform is off: it would uppercase the
  * units too, and in no language's rules (Turkish i must become İ). `textTransform: 'none'` from a caller keeps the
  * text as it is (the host, a readout's unit). `faces` is the language whose faces set it: the card's, also for words
- * cased as another language's (the English licence credit on a Vietnamese card is in the card's mono).
+ * cased as another language's (the English licence credit on a Vietnamese card is in the card's mono). A Thai card's
+ * rows are not tracked (cardTracked), and their spaces are Thai's (THAI_MONO_SPACE): each word a box, the space a gap,
+ * since satori takes a row's space from Martian Mono whatever the stack says first.
  */
 function mono(locale: Locale, text: string, size: number, color: string, style: CSSProperties = {}, faces: Locale = locale): ReactElement {
   const shown = style.textTransform === 'none' ? text : capsExceptUnits(text, LOCALE_INFO[locale].intl)
@@ -80,17 +91,25 @@ function mono(locale: Locale, text: string, size: number, color: string, style: 
         display: 'flex',
         fontFamily: cardFamily(faces).mono,
         fontSize: size,
-        letterSpacing: size * TRACK.label,
+        letterSpacing: cardTracked(faces) ? size * TRACK.label : 0,
         textTransform: 'none',
         color,
         lineHeight: 1.3,
         whiteSpace: 'nowrap',
+        ...(cardTracked(faces) ? {} : { alignItems: 'baseline', gap: size * THAI_MONO_SPACE }),
         ...style,
       },
     },
-    shown,
+    cardTracked(faces) ? shown : shown.split(/[ \u00a0]/).map((word) => h('span', null, word)),
   )
 }
+
+/**
+ * The space of a Thai card's mono rows, in em: Noto Sans Thai's own (0.26 em) at the label cut's 108 %, as the page's
+ * 'Watched Thai Space' (src/styles/scripts.css). Martian Mono's is a full 0.65 em cell, and Thai writes a space only
+ * between phrases and around numbers, where a cell reads as a hole.
+ */
+const THAI_MONO_SPACE = 0.28
 
 /** The serif wordmark ("Watched." with the signal full stop): the one lockup everywhere. 22 px tall fills the header row. */
 const LOCKUP_SRC = `data:image/svg+xml;base64,${Buffer.from(wordmarkSvg(C.bone, C.signal)).toString('base64')}`
@@ -212,14 +231,17 @@ function plate(locale: Locale, p: Plate, dataUri: string | null): ReactElement {
  * the optional sub-line. The display text is tracked by script (headTracking), as the app's own preview and PNG of
  * this card are (src/ui/share/ShareCard.tsx and card.ts): the unfurl shows what the sharer saw.
  */
-function headline(spec: Pick<CardSpec, 'head' | 'sub' | 'size' | 'cjk' | 'locale'>): ReactElement {
+function headline(spec: Pick<CardSpec, 'head' | 'sub' | 'size' | 'cjk' | 'thai' | 'locale'>): ReactElement {
   const S = spec.size
   const P = S * HEAD.placeScale
   const gap = P * HEAD.placeGap
-  // Chinese, Japanese and Korean: their leading, and each text part one phrase on one line (HEAD_CJK).
-  const lh = spec.cjk ? HEAD_CJK : HEAD
+  // Chinese, Japanese, Korean and Thai: their leading, and each text part one phrase on one line (HEAD_CJK, HEAD_THAI).
+  const lh = headLeading(spec)
+  const byPhrase = headByPhrase(spec)
   const track = headTracking(spec.locale)
   const F = cardFamily(spec.locale)
+  const place = (part: { accent: Rich }) => wrapping(plain(part.accent), SPACE_EM.serif, P)
+  const sub = wrapping(spec.sub ?? '', SPACE_EM.sans, CARD_FS.sub)
   const blocks = spec.head.map((part, i) =>
     isAccent(part)
       ? h(
@@ -227,6 +249,7 @@ function headline(spec: Pick<CardSpec, 'head' | 'sub' | 'size' | 'cjk' | 'locale
           {
             style: {
               display: 'flex',
+              ...place(part).wrap,
               fontFamily: F.serif,
               fontStyle: 'italic',
               fontSize: P,
@@ -238,7 +261,7 @@ function headline(spec: Pick<CardSpec, 'head' | 'sub' | 'size' | 'cjk' | 'locale
               color: C.bone,
             },
           },
-          plain(part.accent),
+          place(part).children,
         )
       : h(
           'div',
@@ -249,7 +272,7 @@ function headline(spec: Pick<CardSpec, 'head' | 'sub' | 'size' | 'cjk' | 'locale
               fontWeight: 600,
               fontSize: S,
               lineHeight: lh.leadLH,
-              ...(spec.cjk ? { whiteSpace: 'nowrap' as const } : {}),
+              ...(byPhrase ? { whiteSpace: 'nowrap' as const } : {}),
               ...(i ? { marginTop: gap } : {}),
               letterSpacing: track.lead * S,
               color: C.bone,
@@ -264,12 +287,30 @@ function headline(spec: Pick<CardSpec, 'head' | 'sub' | 'size' | 'cjk' | 'locale
     spec.sub
       ? h(
           'div',
-          { style: { display: 'flex', fontFamily: F.sans, fontSize: CARD_FS.sub, lineHeight: HEAD.subLH, marginTop: HEAD.subGap, color: C.bone2 } },
-          spec.sub,
+          { style: { display: 'flex', ...sub.wrap, fontFamily: F.sans, fontSize: CARD_FS.sub, lineHeight: HEAD.subLH, marginTop: HEAD.subGap, color: C.bone2 } },
+          sub.children,
         )
       : null,
   )
 }
+
+/**
+ * Text that may wrap, with Thai in it: its pieces (thaiPieces) as boxes in a row that wraps, so a line breaks between
+ * Thai words as the preview and the PNG break it. A space is a margin of the role's own space (the brand face's: the
+ * Thai cuts hold none). Text with no Thai is the string itself, as it always was.
+ */
+function wrapping(text: string, spaceEm: number, size: number): { wrap: CSSProperties; children: Child | Child[] } {
+  const pieces = thaiPieces(text)
+  if (!pieces) return { wrap: {}, children: text }
+  return {
+    // …and the box is a space wider than the column, so the space after a line's last piece never sends it down a line
+    wrap: { flexWrap: 'wrap', marginRight: -spaceEm * size },
+    // the space after a piece, not before the next: a line never starts indented
+    children: pieces.map((p, i) => h('span', { style: { display: 'flex', whiteSpace: 'nowrap', ...(pieces[i + 1]?.spaced ? { marginRight: spaceEm * size } : {}) } }, p.text)),
+  }
+}
+/** A space's advance in the brand faces, in em: Instrument Serif italic's, Instrument Sans's. */
+const SPACE_EM = { serif: 0.17, sans: 0.2 } as const
 
 const tone = (t: Tone) => TONE_COLOR[t]
 
@@ -286,7 +327,7 @@ function readouts(spec: CardSpec): ReactElement[] {
     out.push(
       abs(
         { left: x, top: PANEL.roValue[0], height: PANEL.roValue[1], alignItems: 'baseline', gap: r.unit ? 8 : 0 },
-        h('div', { style: { display: 'flex', fontFamily: cardFamily(l).mono, fontSize: size, letterSpacing: TRACK.readout * size, color: C.bone, lineHeight: 1 } }, r.value),
+        h('div', { style: { display: 'flex', fontFamily: cardFamily(l).mono, fontSize: size, letterSpacing: cardTracked(l) ? TRACK.readout * size : 0, color: C.bone, lineHeight: 1 } }, r.value),
         // A readout's unit is a unit symbol ("km", "m", "km/s"): it keeps its case.
         r.unit ? mono(l, r.unit, CARD_FS.readoutUnit, C.bone3, { lineHeight: 1, textTransform: 'none' }) : null,
       ),
@@ -298,7 +339,7 @@ function readouts(spec: CardSpec): ReactElement[] {
 function footer(locale: Locale, left: string, host: string): ReactElement[] {
   return [
     rule(PANEL.rule3),
-    row(PANEL.foot, mono(locale, left, CARD_FS.row, C.bone2), host ? mono(locale, host, CARD_FS.row, C.bone2, { textTransform: 'none', letterSpacing: 0.5 }) : undefined),
+    row(PANEL.foot, mono(locale, left, CARD_FS.row, C.bone2), host ? mono(locale, host, CARD_FS.row, C.bone2, { textTransform: 'none', letterSpacing: cardTracked(locale) ? 0.5 : 0 }) : undefined),
   ]
 }
 
@@ -385,11 +426,31 @@ export function defaultPlateDataUri(): Promise<string | null> {
 }
 
 /**
- * The landing hero's tracking per script, in em (--track-display in src/styles/tokens.css, overridden in scripts.css):
- * Cyrillic lowercase is a denser picket fence than Latin, Han and kana denser again. Arabic is tracked as Latin until
- * the right-to-left card gives it the web's (none: tracking breaks its joins).
+ * The landing hero per script, as the page's tokens set it (src/styles/tokens.css, overridden in scripts.css):
+ *  - track: its tracking in em (--track-display): Cyrillic lowercase is a denser picket fence than Latin, Han and kana
+ *    denser again, Thai none (HEAD_THAI). Arabic is tracked as Latin until the right-to-left card gives it the web's
+ *    (none: tracking breaks its joins).
+ *  - lh: its line height (the page's 0.92 × --lh-k; 0.94 here): Thai's marks need HEAD_THAI's.
+ *  - accent: the serif accent's size against the display's: 1.12 sets Instrument Serif's lowercase "you" as tall as
+ *    the condensed sans' letters; Thai's serif letters are as tall as its sans' already (the page's --accent-k: 0.93
+ *    where English has 1.08).
  */
-const HERO_TRACK: Record<Script, number> = { latin: -0.02, cyrillic: -0.015, cjk: -0.01, arabic: -0.02 }
+const HERO: Record<Script, { track: number; lh: number; accent: number }> = {
+  latin: { track: -0.02, lh: 0.94, accent: 1.12 },
+  cyrillic: { track: -0.015, lh: 0.94, accent: 1.12 },
+  cjk: { track: -0.01, lh: 0.94, accent: 1.12 },
+  arabic: { track: -0.02, lh: 0.94, accent: 1.12 },
+  thai: { track: 0, lh: HEAD_THAI.leadLH, accent: 0.96 },
+}
+
+/** The hero's size: 88 px, or for Thai the largest size up to it at which its widest line fits the column. */
+function heroSize(locale: Locale, lines: Rich[]): number {
+  const script = LOCALE_INFO[locale].script
+  if (script !== 'thai') return 88
+  const em = (parts: Rich) =>
+    parts.reduce((w, p) => w + (isAccent(p) ? textPx(plain(p.accent), 'serif', HERO[script].accent, 0, locale) : textPx(plain([p]), 'display', 1, 0, locale)), 0)
+  return Math.min(88, Math.floor(PANEL.w / Math.max(...lines.map(em))))
+}
 
 /**
  * The hero, set in explicit lines (satori has no inline formatting, and a free wrap left "week." as a
@@ -399,10 +460,10 @@ const HERO_TRACK: Record<Script, number> = { latin: -0.02, cyrillic: -0.015, cjk
  * Each line is the catalog's parts, each its own span: a part boundary with a space at it gets the word gap (0.2em,
  * a flex gap: satori has no inline spacing), so "watched" and the serif "you" stay two words while parts written
  * without a space between them (Chinese, Japanese) touch. The display words are tracked as the landing hero's are in
- * the card's language (HERO_TRACK).
+ * the card's language (HERO).
  */
 function heroLines(locale: Locale, size: number, lines: Rich[]): ReactElement {
-  const track = HERO_TRACK[LOCALE_INFO[locale].script]
+  const hero = HERO[LOCALE_INFO[locale].script]
   const F = cardFamily(locale)
   const w = (s: string, serif = false, style: CSSProperties = {}) =>
     h(
@@ -413,9 +474,9 @@ function heroLines(locale: Locale, size: number, lines: Rich[]): ReactElement {
           fontStyle: serif ? 'italic' : 'normal',
           fontWeight: serif ? 400 : 600,
           // Instrument Serif sits smaller than the condensed sans at the same size: match cap height.
-          fontSize: serif ? size * 1.12 : size,
-          letterSpacing: serif ? 0 : track * size,
-          lineHeight: 0.94,
+          fontSize: serif ? size * hero.accent : size,
+          letterSpacing: serif ? 0 : hero.track * size,
+          lineHeight: hero.lh,
           whiteSpace: 'nowrap',
           // "you" (the serif accent) in signal, as on the landing hero.
           color: serif ? C.signal : C.bone,
@@ -460,8 +521,8 @@ export function defaultCard({ host, plateDataUri, locale = DEFAULT_LOCALE }: { h
     row(PANEL.top, lockup(), mono(locale, m.lastWeek, CARD_FS.row, C.bone2)),
     rule(PANEL.rule1),
     // The hero is centred between the top rule and the footer rule, lifted as the pass headline is (owner: even spacing).
-    abs({ left: PANEL.x, top: PANEL.headTop, width: PANEL.w, height: PANEL.rule3 - 12 - PANEL.headTop, flexDirection: 'column', justifyContent: 'center' }, heroLines(locale, 88, m.hero)),
+    abs({ left: PANEL.x, top: PANEL.headTop, width: PANEL.w, height: PANEL.rule3 - 12 - PANEL.headTop, flexDirection: 'column', justifyContent: 'center' }, heroLines(locale, heroSize(locale, m.hero), m.hero)),
     rule(PANEL.rule3),
-    row(PANEL.foot, mono(locale, m.enterAnyPlace, 15, C.bone), host ? mono(locale, host, CARD_FS.row, C.bone2, { textTransform: 'none', letterSpacing: 0.5 }) : undefined),
+    row(PANEL.foot, mono(locale, m.enterAnyPlace, 15, C.bone), host ? mono(locale, host, CARD_FS.row, C.bone2, { textTransform: 'none', letterSpacing: cardTracked(locale) ? 0.5 : 0 }) : undefined),
   )
 }

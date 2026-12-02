@@ -154,11 +154,12 @@ describe('languages (0027)', () => {
     expect(languageName('pt-BR')).toBe('Portuguese')
     expect(languageName('xx')).toBe('xx')
   })
-  it('names a language the app used to speak, and says it is retired (Hindi, 0032)', () => {
+  it('names a language the app used to speak, and says it is retired (Hindi, 0032; Persian, 0033)', () => {
     expect(languageName('hi')).toBe('Hindi (retired)')
+    expect(languageName('fa')).toBe('Persian (retired)')
     for (const code of Object.keys(RETIRED_LANGUAGES)) expect(LOCALES as readonly string[]).not.toContain(code)
   })
-  it('is in the fixture: every language and the retired one, fewer tabs than sessions, nothing cut', () => {
+  it('is in the fixture: every language and the retired ones, fewer tabs than sessions, nothing cut', () => {
     const m = mockStats('7d', Date.UTC(2026, 10, 19, 12))
     const rows = m.top['session.lang']
     expect(rows.map((r) => r[0]).sort()).toEqual([...LOCALES, ...Object.keys(RETIRED_LANGUAGES)].sort())
@@ -174,7 +175,7 @@ describe('browser languages (0028)', () => {
     expect(translationFor('pt')).toBe('listed')
     expect(translationFor('in')).toBe('listed') // the old code for Indonesian
     expect(translationFor('yue')).toBe('listed') // Cantonese reads Traditional Chinese
-    for (const l of ['sv', 'cs', 'bn', 'th', 'be', 'fil', 'xx']) expect(translationFor(l)).toBe('none')
+    for (const l of ['sv', 'cs', 'bn', 'el', 'be', 'fil', 'fa', 'hi', 'xx']) expect(translationFor(l)).toBe('none')
   })
   it('names a browser language in English, and shows an unknown code as it is', () => {
     expect(browserLanguageName('bn')).toBe('Bangla')
@@ -183,14 +184,14 @@ describe('browser languages (0028)', () => {
   })
   it('sums tabs and searching tabs for the languages with a translation and without, never more searching than tabs', () => {
     const r = browserLangReach(
-      [['en', 100], ['sv', 20], ['ru', 10], ['th', 5], ['', 9]],
-      [['en', 80], ['sv', 10], ['th', 7], ['de', 3]],
+      [['en', 100], ['sv', 20], ['ru', 10], ['el', 5], ['', 9]],
+      [['en', 80], ['sv', 10], ['el', 7], ['de', 3]],
     )
     expect(r.rows.map((x) => [x.code, x.tabs, x.searched, x.translation])).toEqual([
       ['en', 100, 80, 'listed'],
       ['sv', 20, 10, 'none'],
       ['ru', 10, 0, LOCALE_INFO.ru.listed ? 'listed' : 'unlisted'],
-      ['th', 5, 5, 'none'], // 24H: a tab can search in the range after it came, before it
+      ['el', 5, 5, 'none'], // 24H: a tab can search in the range after it came, before it
     ])
     expect(r.all).toEqual({ tabs: 135, searched: 95 })
     expect(r.translated).toEqual({ tabs: 110, searched: 80 })

@@ -36,6 +36,12 @@
   background: var(--ink-0);
   color: var(--bone);
 }
+/* A Thai card tracks nothing (api/_lib/cardSpec.ts cardTracked), as the PNG and the server card draw it: tracking
+   moves a Thai letter out from under its marks, and a row half tracked reads as two settings. By the card's language,
+   not the page's, so the preview is the picture whatever page shows it. */
+.untracked :where(*) {
+  letter-spacing: 0 !important;
+}
 
 /* ── the plate ─────────────────────────────────────────────────── */
 .plate {

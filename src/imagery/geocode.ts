@@ -168,11 +168,11 @@ function westBank(name: string, cc: string | undefined): string | undefined {
  * In another language, three more things. A landmark's where line, written by hand in English, that names two countries
  * (the place's and another: "France and Italy") or two regions the language names ("Nevada and Arizona, United States")
  * lists them in the language (Intl.ListFormat: Francia e Italia, Невада и Аризона). Under a label the language writes
- * in its own script (Лондон, لندن, लंदन: its namespace's `ownScript`), a part it has no name for is left out rather
- * than shown in Latin letters beside it (Лондон · Велика Британія, not Лондон · England, Велика Британія), as English
- * leaves out a geocoder's non-Latin parts (sublabelOf); Korean's where line stays the data's. And a place in an area
- * the language's readers hold to be their own, filed by the data under another country (the Paracels and Spratlys, in
- * Vietnamese: ./exonyms.ts exonymContested), shows no where line at all.
+ * in its own script (Лондон: its namespace's `ownScript`), a part it has no name for is left out rather than shown in
+ * Latin letters beside it (Лондон · Велика Британія, not Лондон · England, Велика Британія), as English leaves out a
+ * geocoder's non-Latin parts (sublabelOf); Korean's where line stays the data's. And a place in an area the language's
+ * readers hold to be their own, filed by the data under another country (the Paracels and Spratlys, in Vietnamese:
+ * ./exonyms.ts exonymContested), shows no where line at all.
  *
  * Read at call time: React callers subscribe to the language (useLocale()) so a switch re-renders it. The Place keeps
  * its English sublabel, which is what the usage stats and lookups send.
@@ -227,7 +227,7 @@ export function displaySublabel(
     if (bank) return at < 0 ? bank : msgs(enGeo).where(rest!.slice(0, at), bank)
   }
   shown ??= shownCountryName(cc, locale)
-  // Under a label in the language's own script, a part left in Latin letters is left out (Ukrainian, Russian, Persian:
+  // Under a label in the language's own script, a part left in Latin letters is left out (Ukrainian, Russian:
   // exonymsOwnScript).
   const label = place.label && displayLabel({ label: place.label, countryCode: cc, kind: place.kind })
   const script = locale !== 'en' && exonymsOwnScript() && !!label && !LATIN.test(label)
@@ -255,7 +255,8 @@ export function displaySublabel(
     .filter((part) => !script || !LATIN.test(part))
     // Two parts the language names alike say it once.
     .filter((part, i, all) => i === 0 || part !== all[i - 1])
-  // As it came, the rest is the geocoder's data; named in the language, it is one list in it (Persian «، »: `parts`).
+  // As it came, the rest is the geocoder's data; named in the language, it is one list in it (the 'geo' namespace's
+  // `parts`, where the language's list mark is not ", ").
   const asCame = parts?.join(', ') === rest
   const named = parts?.length ? parts.join(asCame ? ', ' : (msgs(enGeo).parts ?? ', ')) : undefined
   // A browser with no name for it in that language answers with the code: keep the English name rather than "CA".
@@ -868,7 +869,8 @@ export async function searchPlaces(q: string, signal?: AbortSignal, onEarly?: (p
   let exact = false
   let matches = 0
   const alternates = exonymAlternates(query, countryName)
-  // The names the visitor reads each place by: its label, and a region's name in a where line (قم for استان قم).
+  // The names the visitor reads each place by: its label, and a region's name in a where line (Thanh Hóa for Tỉnh
+  // Thanh Hóa).
   const namesOf = exonymsActive()
     ? (r: LocalPlace) => [displayLabel(localToPlace(r, 'search')), ...(r.kind === 'r' ? [exonym(r.name, r.cc, 'where')] : [])]
     : undefined

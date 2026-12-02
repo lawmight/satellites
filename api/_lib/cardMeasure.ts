@@ -9,20 +9,22 @@
  *
  * Latin, Cyrillic and Vietnamese are the faces' advances and kerning (a pair the table leaves out is kerned by less
  * than 0.002 em; an accented letter is kerned as its base letter), within a pixel of what the renderers set either
- * way; Arabic is rebuilt from its letters' forms in the widest of the renderers' faces (satori's); Han, kana and
- * hangul are a full em; the South and South-East Asian scripts 0.65 em a code point, their signs included (Thai 0.4);
- * anything else 0.65 em a letter.
+ * way; Arabic is rebuilt from its letters' forms in the widest of the renderers' faces (satori's); Thai is its cuts'
+ * advances (a sign above or below a letter, and a tone mark, add nothing; a kerned pair measures a little wide, never
+ * narrow); Han, kana and hangul are a full em; the other South and South-East Asian scripts 0.65 em a code point, their
+ * signs included; anything else 0.65 em a letter.
  *
  * The pieces are what no renderer breaks: words between breaking spaces (a no-break space ties its words), split after
  * a hyphen only where all three break, between a letter or digit and a letter (Unicode's line breaking keeps «-80» and
  * «2-02A» whole, so satori and the browser do, and the canvas's wrap breaks nowhere else), and between characters of
- * Chinese and Japanese.
+ * Chinese and Japanese. A run of Thai is one piece: its renderers break it between words (a dictionary's, each its
+ * own), so the size is one at which no break is needed.
  *
  * cardSpec.ts does not import this module: it is handed it (provideCardMeasure), by the server card up front
  * (api/og.tsx) and by the app only with a share (src/ui/share/measure.ts), so a search never downloads the tables. It
  * imports nothing but its tables, so the app's chunk of it is the two modules alone.
  */
-import { ARABIC_FROM, ARABIC_WIDTHS, BRAND_FILES, KERNING, WIDTHS, WIDTH_RANGES } from './cardWidths.gen.js'
+import { ARABIC_FROM, ARABIC_WIDTHS, BRAND_FILES, KERNING, THAI_FROM, THAI_WIDTHS, WIDTHS, WIDTH_RANGES } from './cardWidths.gen.js'
 import type { Locale } from './i18n/locales.js'
 
 /** The headline's two faces: the condensed display (its text parts) and the serif italic (its accent, the place). */
@@ -129,7 +131,7 @@ export function textEm(text: string, role: HeadRole, locale: Locale): number {
       continue
     }
     const cp = (SPACE_LIKE.test(ch) ? '\u00a0' : ch).codePointAt(0)!
-    w += latinEm(cp, role, locale) ?? otherEm(ch)
+    w += latinEm(cp, role, locale) ?? thaiEm(ch, role) ?? otherEm(ch)
     if (prev) w += kern(prev, ch, role, locale)
     prev = ch
     i++
@@ -137,7 +139,23 @@ export function textEm(text: string, role: HeadRole, locale: Locale): number {
   return w
 }
 
-/** Thai: its letters and signs measure about 0.35 em a code point in satori's Noto Sans Thai (Bangkok's full name). */
+/** A Thai character's advance in a role's Thai cut (the card's own files: api/_lib/fonts.ts), or undefined. */
+function thaiEm(ch: string, role: keyof typeof THAI_WIDTHS): number | undefined {
+  const k = ch.codePointAt(0)! - THAI_FROM
+  return k >= 0 && k < 128 ? em(THAI_WIDTHS[role], k) : undefined
+}
+
+/**
+ * The width in em of the line under the headline, in the sans: Thai by its cut's advances; every other character as
+ * cardSpec's cjkEm counts it (a full em for Han, kana and hangul, a quarter for a space, 0.52 for a letter or digit).
+ */
+export function subEm(text: string): number {
+  let w = 0
+  for (const ch of text) w += thaiEm(ch, 'sans') ?? (ch === '\u200b' ? 0 : WIDE.test(ch) ? 1 : /\s/.test(ch) ? 0.25 : 0.52)
+  return w
+}
+
+/** Thai outside the tables (a code point the block does not assign): about 0.4 em. */
 const THAI = /[\u0e00-\u0e7f]/
 /**
  * The Indic scripts, Lao, Myanmar and Khmer: their vowel signs take room of their own (or, in Devanagari, none, which
@@ -148,7 +166,7 @@ const SOUTH_ASIAN = /[\u0900-\u0dff\u0e80-\u0eff\u1000-\u109f\u1780-\u17ff]/
 
 /** A character none of the tables covers. */
 function otherEm(ch: string): number {
-  if (ch === '\u200c' || ch === '\u200d') return 0
+  if (ch === '\u200b' || ch === '\u200c' || ch === '\u200d') return 0
   if (THAI.test(ch)) return 0.4
   if (SOUTH_ASIAN.test(ch)) return 0.65
   if (MARK.test(ch)) return 0

@@ -19,7 +19,8 @@
  * drawn in it: mono rows uppercased with that language's rules except their units ("10 m", "786 km" in every language:
  * api/_lib/i18n/units.ts), lines broken between words even where words are not separated by spaces (Chinese, Japanese:
  * Intl.Segmenter), and text that a shaping engine must join (Arabic) always drawn as one run, untracked, in its own
- * direction. Latin text is drawn exactly as it always was, units aside.
+ * direction. Latin text is drawn exactly as it always was, units aside. A Thai card tracks nothing (cardTracked), sets
+ * its headline by phrase at its own leading (HEAD_THAI), and breaks its other lines between Thai words (wrap).
  */
 import { isolateIslands, outsideIsolates } from './bidi'
 import { geoCaptureFromItem, gibsWmsUrl, pcCropUrl, radarCropUrl, radarPolOfItemId } from '@/imagery'
@@ -32,7 +33,9 @@ import {
   CARD_W,
   CHIP_BOX,
   HEAD,
-  HEAD_CJK,
+  cardTracked,
+  headByPhrase,
+  headLeading,
   headTracking,
   PANEL,
   PLATE,
@@ -358,7 +361,15 @@ interface Face {
   tracking?: number
 }
 
-const monoFace = (size: number, tracking = size * TRACK.label, weight = 350): Face => ({ family: MONO, size, weight, stretch: 'semi-condensed', tracking })
+/** Whether the card being drawn tracks its mono rows (cardTracked: a Thai card tracks nothing); set with the stacks. */
+let TRACKED = true
+const monoFace = (size: number, tracking = size * TRACK.label, weight = 350): Face => ({
+  family: MONO,
+  size,
+  weight,
+  stretch: 'semi-condensed',
+  tracking: TRACKED ? tracking : 0,
+})
 
 function setFace(ctx: Ctx, f: Face) {
   const lead = `${f.italic ? 'italic ' : ''}${f.weight ?? 400}`
@@ -456,8 +467,8 @@ function baselineIn(ctx: Ctx, top: number, lineH: number): number {
  * words Intl.Segmenter finds. Korean writes spaces, and keeps its words whole.
  */
 const SPACELESS = /[\u0E00-\u0EFF\u1000-\u109F\u1780-\u17FF\u2E80-\u2FFF\u3000-\u30FF\u3400-\u4DBF\u4E00-\u9FFF\uF900-\uFAFF\uFF00-\uFFEF]/
-/** Never at a line's start: closing punctuation, small kana, the prolonged sound mark (kinsoku). */
-const NO_START = /^[、。，．・：；？！ー〜）」』】〕〉》〙〗〟’”…‥ぁぃぅぇぉっゃゅょゎゕゖァィゥェォッャュョヮヵヶ々,.:;!?)\]}%]/
+/** Never at a line's start: closing punctuation, small kana, the prolonged sound mark (kinsoku), Thai's ๆ and ฯ. */
+const NO_START = /^[、。，．・：；？！ー〜）」』】〕〉》〙〗〟’”…‥ぁぃぅぇぉっゃゅょゎゕゖァィゥェォッャュョヮヵヶ々ๆฯ,.:;!?)\]}%]/
 /** Never at a line's end: opening brackets and quotes. */
 const NO_END = /[（「『【〔〈《〘〖〝‘“([{]$/
 
@@ -697,6 +708,7 @@ async function plateImage(spec: CardSpec): Promise<{ img: HTMLImageElement; rect
  */
 export async function renderCardPng(spec: CardSpec): Promise<Blob> {
   readStacks()
+  TRACKED = cardTracked(spec.locale)
   const fontsToLoad: [string, string][] = [['560 84px', DISPLAY], ['400 24px', SANS], ['350 13px', MONO], ['500 16px', MONO], ['italic 400 84px', SERIF]]
   // The card's own words, so a script face behind a unicode-range (Cyrillic, Arabic) is fetched before it is drawn.
   const sample = JSON.stringify(spec)
@@ -760,8 +772,9 @@ export async function renderCardPng(spec: CardSpec): Promise<Blob> {
   const lead: Face = { family: DISPLAY, size: S, weight: spec.cjk ? 600 : 560, stretch: 'condensed', tracking: track.lead * S }
   const place: Face = { family: SERIF, size: P, italic: true, tracking: track.place * P }
   const sub: Face = { family: SANS, size: CARD_FS.sub }
-  // Chinese, Japanese, Korean: their leading, and each text part one phrase on one line (HEAD_CJK)
-  const lh = spec.cjk ? HEAD_CJK : HEAD
+  // Chinese, Japanese, Korean and Thai: their leading, and each text part one phrase on one line (HEAD_CJK, HEAD_THAI)
+  const lh = headLeading(spec)
+  const byPhrase = headByPhrase(spec)
   const leadLH = S * lh.leadLH
   const placeLH = P * lh.placeLH
   const subLH = CARD_FS.sub * HEAD.subLH
@@ -771,7 +784,7 @@ export async function renderCardPng(spec: CardSpec): Promise<Blob> {
     const face = serif ? place : lead
     setFace(ctx, face)
     const text = serif ? plain(part.accent) : plain([part])
-    return { face, lh: serif ? placeLH : leadLH, lines: spec.cjk && !serif ? [text.trim()] : wrap(ctx, text, PANEL.w, face.tracking!, spec.locale) }
+    return { face, lh: serif ? placeLH : leadLH, lines: byPhrase && !serif ? [text.trim()] : wrap(ctx, text, PANEL.w, face.tracking!, spec.locale) }
   })
   setFace(ctx, sub)
   const subLines = spec.sub ? wrap(ctx, spec.sub, PANEL.w, 0, spec.locale) : []

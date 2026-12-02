@@ -7,8 +7,12 @@
  * - Vietnamese: every letter, digit and punctuation mark, upper and lower case, in the Vietnamese face of each role
  *   (the first in its stack): never half a word in a brand face.
  * - Russian and Ukrainian: every Cyrillic letter in the role's Cyrillic face (Martian Mono's own for mono).
- * - Persian and Arabic: every Arabic-script letter, both digit sets and the zero-width non-joiner in the role's Arabic
- *   face (ZWNJ from the same face as the letters it separates, or the run would break with a gap).
+ * - Arabic: every Arabic-script letter (Persian's too, which a place name can carry), both digit sets and the
+ *   zero-width non-joiner in the role's Arabic face (ZWNJ from the same face as the letters it separates, or the run
+ *   would break with a gap).
+ * - Thai: every assigned character of the Thai block (consonants, vowels above, below and beside, tone marks, its
+ *   digits and signs: a place name can carry any of them) in the role's Thai face, and the zero-width break and
+ *   joiners and the dotted circle in a face of the page's, never a system one.
  * - English: its stacks list only the brand faces, so no other language's face is ever fetched for it.
  *
  * Each language's catalogs, where they exist (src/i18n/<locale>, api/_lib/i18n/card/<locale>.ts), add their own
@@ -233,7 +237,7 @@ describe('a Russian or Ukrainian page', () => {
   })
 })
 
-describe('a Persian or Arabic page', () => {
+describe('an Arabic page', () => {
   const stack = stacks(":root[data-script='arabic']")
   const own: Record<Role, string[]> = {
     sans: ['Watched Arabic'],
@@ -243,7 +247,7 @@ describe('a Persian or Arabic page', () => {
   }
   const persian = 'ابپتثجچحخدذرزژسشصضطظعغفقکگلمنوهیآأإؤئءةۀكيـ'
   const digits = '۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩٪٫٬،؛؟'
-  const text = persian + digits + '‌' + catalogLetters('fa', /[\p{Script=Arabic}‌]/gu) + catalogLetters('ar', /[\p{Script=Arabic}‌]/gu)
+  const text = persian + digits + '‌' + catalogLetters('ar', /[\p{Script=Arabic}‌]/gu)
 
   it('sets every letter (پ چ ژ گ ک ی), both digit sets and the non-joiner in each role’s Arabic face', () => {
     expect(misses(stack, text, (role, family) => own[role].includes(family))).toEqual({})
@@ -251,6 +255,41 @@ describe('a Persian or Arabic page', () => {
 
   it('takes a mono label’s spaces from the Arabic face, not Martian Mono’s full cell', () => {
     expect(drawnBy(stack.mono, 0x20, false)).toBe('Watched Arabic Space')
+  })
+})
+
+describe('a Thai page', () => {
+  const stack = stacks(":root[data-script='thai']")
+  const own: Record<Role, string> = { sans: 'Watched Thai', mono: 'Watched Thai Label', serif: 'Watched Thai Serif', 'card-display': 'Watched Thai' }
+  // Every assigned character of the block: ก-ฮ, ฯ, the vowels (ะ ั า ำ ิ ี ึ ื ุ ู ฺ), ฿, เ แ โ ใ ไ ๅ ๆ, ็ and the tone marks
+  // (่ ้ ๊ ๋), ์ ํ ๎, ๏, the digits ๐-๙ and ๚ ๛.
+  const thai = range(0x0e01, 0x0e3a) + range(0x0e3f, 0x0e5b)
+  const text = thai + catalogLetters('th', /[\p{Script=Thai}฿]/gu)
+
+  it('sets every Thai letter, vowel, tone mark and digit in each role’s Thai face', () => {
+    expect(misses(stack, text, (role, family) => family === own[role])).toEqual({})
+  })
+
+  it('draws the zero-width break and joiners and the dotted circle in a face of its own, never a system one', () => {
+    expect(misses(stack, '\u200b\u200c\u200d\u25cc', (_, family) => family !== 'system')).toEqual({})
+  })
+
+  it('takes a mono label’s spaces from the Thai face, not Martian Mono’s full cell', () => {
+    expect(drawnBy(stack.mono, 0x20, false)).toBe('Watched Thai Space')
+  })
+
+  it('keeps Latin letters and digits in the brand faces, as an English page has them', () => {
+    expect(drawnBy(stack.sans, 'W'.codePointAt(0)!, false)).toBe('Instrument Sans Variable')
+    expect(drawnBy(stack.mono, '7'.codePointAt(0)!, false)).toBe('Martian Mono Variable')
+    expect(drawnBy(stack.serif, 'y'.codePointAt(0)!, true)).toBe('Instrument Serif')
+  })
+
+  it('never tracks or slants Thai: no tracking tokens, and the accent’s upright file is the only italic', () => {
+    const v = vars(SCRIPTS, ":root[data-script='thai']")
+    expect(v['--track-display']).toBe('0em')
+    expect(v['--track-label']).toBe('0em')
+    expect(v['font-synthesis-style'] ?? /:root\[data-script='thai'\] \{[^}]*font-synthesis-style: none;/.test(SCRIPTS)).toBeTruthy()
+    expect(FACES.filter((f) => f.family.startsWith('Watched Thai') && f.italic).map((f) => f.family)).toEqual(['Watched Thai Serif'])
   })
 })
 

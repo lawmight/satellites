@@ -21,8 +21,8 @@ export interface GeoNamespace {
   where: (rest: string | undefined, country: string) => string
   /**
    * The separator between the where line's own parts once the page names them in your language (a place-name table:
-   * "Одеса, Одеська область"), so the line is one list in it: Persian «، ». Default ", ". Never used while `rest` is
-   * the geocoder's data as it came.
+   * "Одеса, Одеська область"), so the line is one list in it: set it where your language's list mark is not ", " (the
+   * Arabic comma «، »). Default ", ". Never used while `rest` is the geocoder's data as it came.
    */
   parts?: string
 }

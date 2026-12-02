@@ -24,12 +24,13 @@ describe('exonyms', () => {
   })
 
   it('gives a region its own label where the table writes one, and its plain name in a where line', () => {
-    const where = (rest: string | undefined, country: string) => (rest === undefined ? country : `${rest}، ${country}`)
-    setBundleForTests('fa', { exonyms: { names: 'IR:Qom=قم;*Qom Province=قم;#Qom Province=استان قم' }, geo: { ...enGeo, where } })
-    expect(displayLabel({ label: 'Qom Province', countryCode: 'ir', kind: 'region' })).toBe('استان قم')
-    expect(displayLabel({ label: 'Qom', countryCode: 'ir' })).toBe('قم')
-    expect(displaySublabel({ label: 'Kahak', sublabel: 'Qom Province, Iran', countryCode: 'ir' })).toBe('قم، ایران')
-    expect(parseExonyms('IR:#Qom Province=استان قم').labels.get('IR|qom province')).toBe('استان قم')
+    const where = (rest: string | undefined, country: string) => (rest === undefined ? country : `${rest}, ${country}`)
+    // A state named like its city, as the Russian table writes them.
+    setBundleForTests('ru', { exonyms: { names: 'US:New York City=Нью-Йорк;*New York=Нью-Йорк;#New York=Штат Нью-Йорк' }, geo: { ...enGeo, where } })
+    expect(displayLabel({ label: 'New York', countryCode: 'us', kind: 'region' })).toBe('Штат Нью-Йорк')
+    expect(displayLabel({ label: 'New York City', countryCode: 'us' })).toBe('Нью-Йорк')
+    expect(displaySublabel({ label: 'Albany', sublabel: 'New York, United States', countryCode: 'us' })).toBe('Нью-Йорк, Соединенные Штаты')
+    expect(parseExonyms('US:#New York=Штат Нью-Йорк').labels.get('US|new york')).toBe('Штат Нью-Йорк')
   })
 
   it('keeps a search-only name off the screen', () => {
@@ -248,12 +249,13 @@ describe('exonyms', () => {
     expect([displayLabel(region), displaySublabel(region)]).toEqual(['Judea and Samaria Area', 'Israel'])
   })
 
-  it('joins the parts it names as the language joins a list (Persian «، »), and leaves the data’s own as they came', () => {
+  it('joins the parts it names as the language joins a list (the Arabic comma «، »), and leaves the data’s own as they came', () => {
     const where = (rest: string | undefined, country: string) => (rest === undefined ? country : `${rest}، ${country}`)
-    setBundleForTests('fa', { exonyms: { names: 'US:Atlanta=آتلانتا;*Georgia=جورجیا', ownScript: true }, geo: { ...enGeo, where, parts: '، ' } })
+    // No language sets `parts` today: an Arabic table, were there one, is what would.
+    setBundleForTests('ar', { exonyms: { names: 'US:Atlanta=أتلانتا;*Georgia=جورجيا', ownScript: true }, geo: { ...enGeo, where, parts: '، ' } })
     const airport = { label: 'Hartsfield–Jackson Atlanta International Airport', sublabel: 'Atlanta, Georgia, United States', countryCode: 'us' }
-    expect(displaySublabel(airport)).toBe('آتلانتا، جورجیا، ایالات متحده')
-    expect(displaySublabel({ label: 'Mall', sublabel: 'Peachtree, Brookhaven, United States', countryCode: 'us' })).toBe('Peachtree, Brookhaven، ایالات متحده')
+    expect(displaySublabel(airport)).toBe('أتلانتا، جورجيا، الولايات المتحدة')
+    expect(displaySublabel({ label: 'Mall', sublabel: 'Peachtree, Brookhaven, United States', countryCode: 'us' })).toBe('Peachtree, Brookhaven، الولايات المتحدة')
   })
 
   it('reads a landmark’s hand-written where line in the language: two countries, two regions', () => {
@@ -290,7 +292,7 @@ describe('exonyms', () => {
     expect(displaySublabel({ label: 'London', sublabel: 'England, United Kingdom', countryCode: 'gb' })).toBe('Великобритания')
     expect(displaySublabel({ label: 'Chicago', sublabel: 'Illinois, United States', countryCode: 'us' })).toBe('Иллинойс, Соединенные Штаты')
     expect(displaySublabel({ label: 'Leeds', sublabel: 'England, United Kingdom', countryCode: 'gb' })).toBe('England, Великобритания')
-    // Washington, D.C. is one part: never the state of Washington (Persian showed the White House in ایالت واشینگتن).
+    // Washington, D.C. is one part: never the state of Washington (a table once put the White House in the state).
     setBundleForTests('ru', { exonyms: { names: 'US:^White House=Белый дом;Washington, D.C.=Вашингтон;*Washington=Вашингтон (штат)', ownScript: true }, geo: { ...enGeo, where } })
     expect(displaySublabel({ label: 'White House', sublabel: 'Washington, D.C., United States', countryCode: 'us', kind: 'feature' })).toBe('Вашингтон, Соединенные Штаты')
     setBundleForTests('en', null)

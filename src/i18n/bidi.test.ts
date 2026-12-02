@@ -1,14 +1,12 @@
 /**
- * Arabic and Persian decide "is this label already right to left" the same way, over the whole Arabic script: a
- * Persian name written with a letter outside U+0600–06FF (the Arabic Supplement, Extended-A, a presentation form) was
- * isolated as if it were Latin, and drawn left to right inside the sentence.
+ * Arabic copy decides "is this label already right to left" over the whole Arabic script: a Persian or Urdu name
+ * written with a letter outside U+0600–06FF (the Arabic Supplement, Extended-A, a presentation form) was isolated as
+ * if it were Latin, and drawn left to right inside the sentence.
  */
 import { describe, expect, it } from 'vitest'
 import arPass from './ar/pass'
 import arResults from './ar/results'
 import { isoUnlessRtl, ltr, queryDir, whole } from './bidi'
-import faPass from './fa/pass'
-import faResults from './fa/results'
 
 const LRI = '\u2066'
 const PDI = '\u2069'
@@ -31,11 +29,8 @@ describe('isoUnlessRtl', () => {
     for (const s of OUTSIDE) expect(isoUnlessRtl(s)).toBe(s)
     expect(isoUnlessRtl(ltr('UTC+7'))).toBe(ltr('UTC+7'))
   })
-  it('is what both catalogs use for a place', () => {
-    for (const [results, pass] of [
-      [arResults, arPass],
-      [faResults, faPass],
-    ] as const) {
+  it('is what the catalog uses for a place', () => {
+    for (const [results, pass] of [[arResults, arPass]] as const) {
       for (const place of OUTSIDE) {
         const s = results.notes.passTimes(place, undefined, 'UTC') + flat(pass.could.camera({ place }))
         expect(s).toContain(place)
@@ -46,9 +41,9 @@ describe('isoUnlessRtl', () => {
     }
   })
 
-  it('keeps the pass-times stamp and zone whole and isolated in both catalogs', () => {
+  it('keeps the pass-times stamp and zone whole and isolated', () => {
     expect(whole('2026-11-19 07:34Z')).toBe('2026-\u206011-\u206019\u00a007:34Z')
-    for (const results of [arResults, faResults]) {
+    for (const results of [arResults]) {
       const s = results.notes.passTimes('Niamey', '2026-11-19 07:34Z', 'Africa/Niamey')
       expect(s).toContain(ltr(whole('2026-11-19 07:34Z')))
       expect(s).toContain(ltr(whole('Africa/Niamey')))
