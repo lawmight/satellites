@@ -113,7 +113,16 @@ jobs:
             echo "Conflict pull request is up to date."
             exit 0
           fi
-          # Actions cannot open pull requests on this fork. Keep one issue.
+          open_pr="$(gh api "repos/${GITHUB_REPOSITORY}/pulls?head=${GITHUB_REPOSITORY_OWNER}:${SYNC_BRANCH}&state=open" --jq '.[0].html_url // empty')"
+          if [ -n "$open_pr" ]; then
+            echo "Conflict pull request is open: ${open_pr}"
+            exit 0
+          fi
+          if [ "$(gh api "repos/${GITHUB_REPOSITORY}" --jq .has_issues)" != "true" ]; then
+            echo "::warning title=Conflict pull request not opened::${SYNC_BRANCH} was pushed, but the pull request call failed and issues are disabled."
+            printf '%s\n' "$pr_out"
+            exit 0
+          fi
           issue_title="Upstream sync blocked"
           issue_body="$(cat <<EOF
           GitHub could not merge \`dev-Armaan/satellites\` into this fork.
