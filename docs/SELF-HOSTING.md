@@ -14,7 +14,7 @@ Everything people come for works with **no Supabase project and no env vars**:
 
 With the Supabase variables unset:
 
-- lookups, shares and stats switch off quietly;
+- shares and usage stats switch off quietly;
 - share links fall back to self-describing URLs, whose cards render from their own parameters;
 - `/s/<id>` short links and the `/admin` page have nothing to read.
 
@@ -28,7 +28,8 @@ With the Supabase variables unset:
    ```
 
    (Or paste each `supabase/migrations/*.sql` into the SQL editor, in order.)
-   - The migrations enable `pgcrypto` and `pg_cron`. pg_cron runs the hourly event rollup and the 48-hour prune.
+   - The migrations enable `pgcrypto` and `pg_cron`. pg_cron runs the hourly event rollup and drops raw events after
+     48 hours, or sooner once they pass their space budget (`event_raw_budget()`, 120 MB).
    - They create the `overflight_private` schema.
    - Browsers can only call RPC functions. No table is readable or writable directly.
 3. Make yourself the admin of `/admin`. No admin is seeded by the migrations.
@@ -111,16 +112,79 @@ loads no analytics script of its own.
 
 **Meteosat frames need the Worker.** EUMETSAT asks sites not to send each visitor's requests to its map service, so
 the Worker fetches each Meteosat frame once, on a timer (`triggers.crons` in `wrangler.jsonc`: every minute, most
-runs do nothing), keeps it about an hour in a Workers KV namespace and cuts every visitor's small picture from it
-(`api/_lib/geoFill.ts`, `api/geo.ts`). `wrangler.jsonc` names the namespace's binding (`GEO_FRAMES`) with the official site's namespace id, which no other
+runs do nothing), keeps it about an hour and cuts every visitor's small picture from it
+(`api/_lib/geoFill.ts`, `api/geo.ts`): the list of frames in a Workers KV namespace, the frame's tiles in an R2 bucket
+(`worker/geoStore.ts` says why two stores). `wrangler.jsonc` names the namespace's binding (`GEO_FRAMES`) with the official site's namespace id, which no other
 account can use: delete the `"id"` before your first `wrangler deploy`, which then creates a namespace for your
 account, and write that namespace's id in its place (`npx wrangler kv namespace list` prints it). With no id, a
 deploy takes the binding from the Worker's last uploaded version, and a branch that predates the cache leaves the
-next deploy without one. The fill writes an estimated half
-a million tiles a month, whatever the traffic, against the million writes Workers Paid includes. Under `npm run dev`,
+next deploy without one.
+
+The bucket (`GEO_TILES`, named `watched-geo-tiles` in `wrangler.jsonc`) is yours to make before the first deploy: turn R2
+on for your account in the dashboard (**Storage & databases > R2**; its first 10 GB are included, and the cache holds
+under 1 GB), then
+
+```bash
+npx wrangler r2 bucket create watched-geo-tiles --location weur
+npx wrangler r2 bucket lifecycle add watched-geo-tiles stray-tiles t/ --expire-days 1
+```
+
+The second command is the net under the fill: the fill deletes a frame's tiles itself when it is done with the frame
+(R2 has no time to live), and the rule deletes any tile a day old that a failed run left behind. Without R2, remove
+the `r2_buckets` line: the tiles are then kept in the KV namespace, with a time to live. That works, but KV's storage
+bill counted about a day of expired tiles (12 GB for a cache of 0.63 GB, on the official site in November 2026),
+which is why the official site moved them.
+
+The fill writes an estimated half
+a million tiles a month, whatever the traffic, against the million writes R2 includes (and Workers Paid includes for KV). Under `npm run dev`,
 which has no timer and no store, the two endpoints answer 503 and the Meteosat rows say "No image just now". To see
 them locally, run `npx wrangler dev --test-scheduled` after a build and start a
 fill by hand: `curl "http://localhost:8787/__scheduled?cron=*+*+*+*+*"`. A frame is listed two minutes after that.
+
+**The nightly backup needs the Worker too.** Supabase's free plan keeps no copy you can download, so once a night
+(07:37 UTC, the second cron in `wrangler.jsonc`) the Worker copies every kept table into a private R2 bucket
+(`BACKUPS`, named `watched-backups`; `worker/backup.ts`). Raw events and tabs are never copied. A table is cut into a
+piece a day, each stored under the MD5 of its rows, and only pieces the bucket lacks are read: the first night reads
+everything (about 34 MB for the official site in December 2026), later nights a few MB, which keeps it far inside
+the free plan's 5 GB of database egress a month. Each night's manifest lists every piece, and the last 30 nights are
+kept. The Worker reads the database through the API with the public key, so the backup's functions (migration 0039)
+answer only to the Worker's own key. To turn it on, after the first deploy:
+
+```bash
+npx wrangler r2 bucket create watched-backups
+scripts/worker-key.sh <project-ref>
+```
+
+The second command makes a random key, sets it as the Worker's secret `WORKER_DB_KEY`, and stores its hash in the
+database; run it again to change the key. Run it right after a deploy: Cloudflare refuses a secret while a newer,
+undeployed version (a branch preview) exists. Without the bucket, remove its `r2_buckets` entry; without the key, the
+Worker copies nothing. The admin page's health line says when the last night ran and what it read.
+
+To restore a night into a project whose migrations are applied (`scripts/backend-migrate.sh`, up to the night's):
+
+```bash
+CLOUDFLARE_ACCOUNT_ID=… CLOUDFLARE_API_TOKEN=… npx tsx scripts/backup-restore.ts fetch backup-dir
+npx tsx scripts/backup-restore.ts sql backup-dir > restore.sql
+psql "<connection string>" -v ON_ERROR_STOP=1 -f restore.sql
+```
+
+`fetch` takes the latest night unless you name one (`fetch 2026-12-13 backup-dir`); the token needs R2 read access.
+The SQL upserts every row in one transaction and ends by checking each piece against its recorded MD5, so a restore
+either matches the night exactly or changes nothing.
+
+**Events wait in a Durable Object.** Each batch a tab sends goes to one Durable Object (`EVENTS`, class `EventBuffer`;
+`worker/eventBuffer.ts`), which sends what waits to the database every 10 seconds in one call (`log_events_many`,
+migration 0040): about 9,000 calls a day whatever the traffic, where every batch was a call of its own. While the
+database is down, batches wait an hour at most. On a day busier than the database takes (6,000 events a minute), it
+lets new visits in only while the last minute brought under 4,000 events, so the visits it keeps are whole, and it
+counts the visits and events it turned away for the health line. It uses the same key as the backup: without
+`WORKER_DB_KEY`, each batch goes straight to `log_events`, as it also does when the Durable Object cannot be reached.
+The first deploy creates the class (the `migrations` list in `wrangler.jsonc`); a branch preview that would add it
+fails until then, and a rollback cannot go back past that deploy. To go around the buffer without a deploy, set the
+variable `EVENTS_DIRECT` to `1` in the Worker's settings (Settings, Variables and Secrets). On Workers Paid it costs
+about ten cents a month at the official site's traffic (30,000 to 60,000 batches a day in December 2026): a request
+per batch and per call, $0.15 a million past the million included; its time awake and its storage stay within what is
+included.
 
 Share cards render with satori and resvg (`api/_lib/ogRender.ts`). Workers run only WebAssembly bundled at deploy time,
 so the Worker registers its bundled fonts and WebAssembly (`api/_lib/bundled.ts`), and `worker/harfbuzz.ts` starts

@@ -27,8 +27,6 @@ const sats: typeof en = {
     // ── Weather satellites in polar orbit ──
 
     noaaViirs: 'Su sensor VIIRS escanea una franja de 3040 km y cubre todo el planeta dos veces al día.',
-    suomiNpp: 'Su sensor VIIRS, el primero en órbita, escanea una franja de 3040 km desde 2011.',
-    terra: 'Su sensor MODIS ha observado todo el planeta, en franjas de 2330 km, desde 1999.',
     aqua: 'Su sensor MODIS ha observado todo el planeta, en franjas de 2330 km, desde 2002.',
     metop: 'Satélite meteorológico europeo de órbita polar; su sensor AVHRR cubre una franja de 2900 km con píxeles de 1,1 km.',
     sentinel3: 'Su instrumento OLCI capta el color de la tierra y del océano en 21 bandas, en una franja de 1270 km.',
@@ -76,6 +74,12 @@ const sats: typeof en = {
     spot7: 'Gemelo de SPOT 6, operado por Azerbaiyán con el nombre de Azersky.',
     kompsat3: 'Satélite de observación surcoreano con píxeles pancromáticos de 70 cm.',
     kompsat3a: 'Satélite de observación surcoreano con píxeles pancromáticos de 55 cm y un canal infrarrojo.',
+    kompsat7: 'Satélite de observación surcoreano con píxeles pancromáticos de 30 cm.',
+    spaceEyeT: 'Satélite de observación surcoreano con píxeles pancromáticos de 25 cm.',
+    satellogic: 'Satélite de observación NewSat de Satellogic, con píxeles de aproximadamente 1 m o menos.',
+    grus: 'Satélite de observación comercial japonés con píxeles de unos 2,5 m o menos.',
+    cartosat: 'Satélite de observación gubernamental indio con píxeles pancromáticos de menos de 1 m.',
+    iride: 'Pequeño satélite de imágenes del programa italiano de observación de la Tierra IRIDE.',
     jilin1: 'Parte de la constelación comercial china Jilin-1, con sensores de menos de 1 m por píxel.',
     superview: 'Satélite de observación comercial chino con píxeles de unos 50 cm o menos.',
     gaofenWideField: 'Satélite de observación gubernamental chino con cámaras pancromáticas de 2 m y de campo amplio de 16 m.',

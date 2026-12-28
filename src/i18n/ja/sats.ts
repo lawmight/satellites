@@ -25,9 +25,7 @@ const sats: typeof en = {
 
     // ── Weather satellites in polar orbit ──
     noaaViirs: 'VIIRSイメージャーが観測幅3,040 kmで走査し、1日2回地球全体を覆う。',
-    suomiNpp: '軌道に上がった最初のVIIRSイメージャーで、2011年から観測幅3,040 kmで走査している。',
     /** "has watched": the product's verb, 見る */
-    terra: 'MODISイメージャーが1999年から、観測幅2,330 kmで地球全体を見続けている。',
     aqua: 'MODISイメージャーが2002年から、観測幅2,330 kmで地球全体を見続けている。',
     metop: '欧州の極軌道気象衛星。AVHRRイメージャーは観測幅2,900 km、1ピクセル1.1 km。',
     sentinel3: 'OLCIセンサーが21バンドで陸と海の色を観測する。観測幅1,270 km。',
@@ -73,6 +71,12 @@ const sats: typeof en = {
     spot7: 'SPOT 6の双子機で、アゼルバイジャンがAzerskyとして運用している。',
     kompsat3: '韓国のイメージャーで、パンクロマチックのピクセルは70 cm。',
     kompsat3a: '韓国のイメージャーで、パンクロマチックのピクセルは55 cm。赤外チャンネルもある。',
+    kompsat7: '韓国のイメージャーで、パンクロマチックのピクセルは30 cm。',
+    spaceEyeT: '韓国のイメージャーで、パンクロマチックのピクセルは25 cm。',
+    satellogic: 'SatellogicのNewSatイメージャーで、ピクセルは約1 mか、それより細かい。',
+    grus: '日本の商業イメージャーで、ピクセルは約2.5 mか、それより細かい。',
+    cartosat: 'インド政府のイメージャーで、パンクロマチックのピクセルは1 m未満。',
+    iride: 'イタリアの地球観測計画IRIDEの小型観測衛星。',
     jilin1: '中国の商業衛星群Jilin-1の1基で、ピクセルが1 m未満のイメージャーを搭載する。',
     superview: '中国の商業イメージャーで、ピクセルは約50 cmか、それより細かい。',
     gaofenWideField: '中国政府のイメージャーで、1ピクセル2 mのパンクロマチックカメラと、1ピクセル16 mの広域カメラを搭載する。',

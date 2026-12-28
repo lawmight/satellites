@@ -123,7 +123,7 @@ const results: typeof en = {
         ? [strong(f.int(o.detailed)), `${NB}张精细图像（Sentinel-2、Landsat，10–30${NB}m）`]
         : [`没有精细图像（Sentinel-2、Landsat，10–30${NB}m）`]
       if (o.mosaics) out.push('· ', strong(f.int(o.mosaics)), `${NB}张每日气象拼接图（250–375${NB}m）`)
-      if (o.radar) out.push('· ', strong(f.int(o.radar)), `${NB}张雷达图像（Sentinel-1，20${NB}m）`)
+      if (o.radar) out.push('· ', strong(f.int(o.radar)), `${NB}张雷达图像（20${NB}m）`)
       if (o.geo) out.push('· ', strong(f.int(o.geo)), `${NB}张静止气象卫星全圆盘图像（2–5${NB}km；每颗只显示最新一张）`)
       out.push(`。${checked(o.passes, o.satellites)}`)
       return out
@@ -218,8 +218,8 @@ const results: typeof en = {
       return [strong(`${count(days, '天')} · `), `${zhTime.dayMonth(from.ms, 'UTC', a)} ${from.time} → ${end} ${to.time} UTC`]
     },
     percent: (pct: number) => `${f.int(pct)}%`,
-    slow: 'Planetary Computer 和 NASA 按需生成图像，这一步可能需要几秒钟。',
-    verySlow: '图像库响应较慢。如果一直没有响应，我们仍会根据轨道几何显示过境，并注明这一点。',
+    slow: '仍在加载。太空有点远。',
+    verySlow: '卫星照片正在慢悠悠地赶来。',
     /** "Sentinel-2C 获取的 Waterloo 图像，有人分享给你。" */
     sharedAlt: (sat: string | undefined, place: string) =>
       withName(withName('', sat ?? '一颗卫星', '获取的'), place, '图像，有人分享给你。'),
@@ -314,6 +314,7 @@ const results: typeof en = {
     sentinel2: (m: number) => `Sentinel-2 L2A · ${m} m`,
     landsat: (m: number) => `Landsat C2 L2 · ${m} m`,
     sentinel1: (m: number) => `Sentinel-1 雷达 · ${m} m`,
+    nisar: (m: number) => `NISAR 雷达 · ${m} m`,
     other: (m: number) => `${m} m`,
   },
   pixel: { m: (m: number) => `${m} m`, km: (km: number) => `${km} km` },
@@ -322,6 +323,9 @@ const results: typeof en = {
   timelapse: {
     title: '延时摄影',
     sub: '这个地方，一年一帧',
+    noEarly: '这里没有无云的早期画面',
+    finding: '正在查找最早的无云画面',
+    noAnswer: '图像库没有响应',
   },
   colophon: {
     ask: '帮 Watched 保持免费 :)',

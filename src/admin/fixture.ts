@@ -3,7 +3,7 @@
  * `import.meta.env.DEV`, so production builds never contain it. Numbers are invented but shaped like the
  * real RPC output (see supabase/migrations/0004_events_admin.sql, admin_stats).
  */
-import type { AdminStats, LiveCounts, Range } from './api'
+import type { AdminStats, Health, LiveCounts, Range } from './api'
 
 function rng(seed: number) {
   let s = seed >>> 0
@@ -71,6 +71,32 @@ export function mockLive(stats: AdminStats, now = Date.now()): LiveCounts | null
   const lapses = Math.round(mins * 0.6)
   const hours: LiveCounts['hours'] = [[Math.floor(stats.cachedAt / 3600e3) * 3600e3, search, share, session, Math.round(session * 1.3), lapses]]
   return { range: stats.range, since: stats.cachedAt, at: now, search, session, share_action: share, timelapse_open: lapses, hours }
+}
+
+/** What admin_health would say on a quiet day: the last upkeep 12 minutes ago, 48 hours of raw events kept. */
+export function mockHealth(now = Date.now()): Health {
+  const partsAt = now - 12 * 60e3
+  return {
+    at: now,
+    dbBytes: 142 * 1024 * 1024,
+    rawBytes: 34 * 1024 * 1024,
+    rawBudget: 120 * 1024 * 1024,
+    rawFrom: Math.floor(partsAt / 3600e3) * 3600e3 - 48 * 3600e3,
+    cutAt: null,
+    partsAt,
+    partsError: null,
+    maintAt: now - 42 * 60e3,
+    backupAt: now - 7 * 3600e3,
+    backupBytes: 34 * 1024 * 1024,
+    backupFetched: 2.4 * 1024 * 1024,
+    backupError: null,
+    backupKey: true,
+    missedVisits: 0,
+    missedEvents: 0,
+    batches: 1840,
+    relayed: 1840,
+    bufferAt: now - 6e3,
+  }
 }
 
 export function mockStats(range: Range, now = Date.now()): AdminStats {
@@ -154,7 +180,16 @@ export function mockStats(range: Range, now = Date.now()): AdminStats {
       'search.cell': cells,
       'timelapse_open.from': [['results', Math.round(lapses * 0.68)], ['viewer', Math.round(lapses * 0.31)], ['link', Math.max(1, Math.round(lapses * 0.01))]],
       'timelapse_share.action': [['video', Math.round(lapses * 0.061)], ['link', Math.round(lapses * 0.014)]],
-      'support_click.from': [['bar', Math.round(shares * 0.16)], ['share', Math.round(shares * 0.1)], ['landing', Math.round(shares * 0.06)], ['results', Math.round(shares * 0.04)], ['timelapse', Math.round(shares * 0.03)], ['about', Math.round(shares * 0.01)]],
+      'support_click.from': [
+        ['bar', Math.round(shares * 0.12)],
+        ['bar_early', Math.round(shares * 0.08)],
+        ['share', Math.round(shares * 0.07)],
+        ['welcome', Math.round(shares * 0.05)],
+        ['landing', Math.round(shares * 0.04)],
+        ['results', Math.round(shares * 0.02)],
+        ['timelapse', Math.round(shares * 0.015)],
+        ['about', Math.round(shares * 0.005)],
+      ],
       'session.device': [['desktop', k(298)], ['phone', k(251)], ['tablet', k(19)]],
       'session.country': [['ca', k(150)], ['us', k(131)], ['gb', k(66)], ['de', k(31)], ['in', k(28)], ['jp', k(19)], ['au', k(15)], ['fr', k(12)]],
       'session.ref': [['t.co', k(140)], ['news.ycombinator.com', k(88)], ['reddit.com', k(41)], ['linkedin.com', k(17)], ['google.com', k(12)], ['bsky.app', k(9)]],
@@ -176,7 +211,7 @@ export function mockStats(range: Range, now = Date.now()): AdminStats {
       partial: Math.round(searches * 0.21),
       archiveFailed: k(3),
       legs: Object.fromEntries(
-        ([['t_report', 900, 1900], ['t_camera', 800, 1300], ['t_settle', 300, 1200], ['t_hero', 100, 900], ['e_catalog', 0, 400], ['e_passes', 500, 1600], ['e_archive', 800, 1500], ['ahead', 1400, 3100]] as const).map(
+        ([['t_report', 900, 1900], ['t_camera', 800, 1300], ['t_settle', 300, 1200], ['t_hero', 100, 900], ['e_catalog', 0, 400], ['e_passes', 500, 1600], ['e_archive', 800, 1500], ['e_photo', 2100, 3400], ['ahead', 1400, 3100]] as const).map(
           ([key, p50, p90]) => [key, { n: Math.round(searches * (key === 'ahead' ? 0.03 : 0.24)), p50, p90 }],
         ),
       ),

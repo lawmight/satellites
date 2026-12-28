@@ -124,7 +124,7 @@ const results: typeof en = {
     counted: (o: { detailed: number; mosaics: number; radar: number; geo: number; passes: number; satellites: number }): Rich => {
       const out: Part[] = [strong(f.int(o.detailed)), ' ảnh chi tiết (Sentinel-2, Landsat, 10–30 m)']
       if (o.mosaics) out.push(' · ', strong(f.int(o.mosaics)), ' ảnh ghép thời tiết hằng ngày (250–375 m)')
-      if (o.radar) out.push(' · ', strong(f.int(o.radar)), ' ảnh radar (Sentinel-1, 20 m)')
+      if (o.radar) out.push(' · ', strong(f.int(o.radar)), ' ảnh radar (20 m)')
       if (o.geo) {
         out.push(' · ', strong(f.int(o.geo)), ' ảnh toàn đĩa từ vệ tinh khí tượng địa tĩnh (2–5 km; hiển thị ảnh mới nhất của mỗi vệ tinh)')
       }
@@ -214,9 +214,8 @@ const results: typeof en = {
       `${dayMonth(from.ms, 'UTC')} ${from.time} → ${dayMonth(to.ms, 'UTC')} ${to.time} UTC`,
     ],
     percent: (pct: number) => `${f.int(pct)}%`,
-    slow: 'Planetary Computer và NASA tạo ảnh theo yêu cầu; bước này có thể mất vài giây.',
-    verySlow:
-      'Các kho lưu trữ ảnh đang phản hồi chậm. Nếu không có phản hồi, các lượt bay vẫn sẽ được tính theo hình học quỹ đạo, và chúng tôi sẽ ghi rõ điều đó.',
+    slow: 'Vẫn đang tải. Vũ trụ ở khá xa mà.',
+    verySlow: 'Ảnh vệ tinh đang rất thong thả.',
     sharedAlt: (sat: string | undefined, place: string) =>
       sat ? `Ảnh ${place} do ${sat} ghi lại, được chia sẻ với bạn.` : `Ảnh vệ tinh của ${place}, được chia sẻ với bạn.`,
     /** "… · CN, 1/11, 16:14": the day, then its clock */
@@ -326,6 +325,7 @@ const results: typeof en = {
     sentinel2: (m: number) => `Sentinel-2 L2A · ${px(m)} m`,
     landsat: (m: number) => `Landsat C2 L2 · ${px(m)} m`,
     sentinel1: (m: number) => `Radar Sentinel-1 · ${px(m)} m`,
+    nisar: (m: number) => `Radar NISAR · ${px(m)} m`,
     other: (m: number) => `${px(m)} m`,
   },
   pixel: { m: (m: number) => `${px(m)} m`, km: (km: number) => `${px(km)} km` },
@@ -334,6 +334,9 @@ const results: typeof en = {
   timelapse: {
     title: 'Time-lapse',
     sub: 'Nơi này, qua từng năm',
+    noEarly: 'Không có ảnh cũ không mây của nơi này',
+    finding: 'Đang tìm ảnh không mây cũ nhất',
+    noAnswer: 'Kho lưu trữ không phản hồi',
   },
   colophon: {
     ask: 'Hãy giúp Watched luôn miễn phí :)',

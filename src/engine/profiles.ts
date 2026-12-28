@@ -13,6 +13,9 @@
  *    (src/i18n/en/sats.ts) and a profile names its own by key: this table is loaded by the orbit-catalog worker at
  *    boot, which shows no words, and the pass view reads the blurb in the visitor's language (`profileBlurb`).
  *  - Display names, operators and agencies are proper names: the same in every language (shares carry them).
+ *  - A satellite that stops imaging leaves this table, or the app would show its passes as likely pictures. Terra
+ *    left when NASA ended its science (2026-12-01), Suomi NPP when NOAA switched it off (2026-11-02, no VIIRS picture
+ *    since); their GIBS layers stay in src/imagery/gibs.ts for the shares that hold one of their pictures.
  *
  * Resolution order: an exact NORAD id wins; otherwise the FIRST matching name pattern in table order.
  * Every catalog object that matches nothing is category 'other' (ambient only).
@@ -108,26 +111,6 @@ export const PROFILES: readonly (SatProfile & { blurb: SatBlurb })[] = [
     blurb: 'noaaViirs',
   },
   {
-    norad: [37849],
-    displayName: 'Suomi NPP',
-    operator: 'NASA / NOAA',
-    category: 'weather-leo',
-    swathKm: 3040,
-    resolutionM: 375,
-    gibs: { collection: 'gibs-viirs-snpp', layer: 'VIIRS_SNPP_CorrectedReflectance_TrueColor', kind: 'daily' },
-    blurb: 'suomiNpp',
-  },
-  {
-    norad: [25994],
-    displayName: 'Terra',
-    operator: 'NASA',
-    category: 'weather-leo',
-    swathKm: 2330,
-    resolutionM: 250,
-    gibs: { collection: 'gibs-modis-terra', layer: 'MODIS_Terra_CorrectedReflectance_TrueColor', kind: 'daily' },
-    blurb: 'terra',
-  },
-  {
     norad: [27424],
     displayName: 'Aqua',
     operator: 'NASA',
@@ -167,6 +150,16 @@ export const PROFILES: readonly (SatProfile & { blurb: SatBlurb })[] = [
   {
     norad: [43437],
     displayName: 'Sentinel-3B',
+    operator: 'ESA / EUMETSAT',
+    category: 'weather-leo',
+    swathKm: 1270,
+    resolutionM: 300,
+    blurb: 'sentinel3',
+  },
+  {
+    // Launched 2026-09-15; its OLCI has returned images since 2026-09-29, though ESA is still commissioning it.
+    norad: [100690],
+    displayName: 'Sentinel-3C',
     operator: 'ESA / EUMETSAT',
     category: 'weather-leo',
     swathKm: 1270,
@@ -571,6 +564,90 @@ export const PROFILES: readonly (SatProfile & { blurb: SatBlurb })[] = [
     blurb: 'kompsat3a',
   },
   {
+    norad: [66820],
+    displayName: 'KOMPSAT-7',
+    operator: 'KARI',
+    category: 'commercial-optical',
+    resolutionM: 0.3,
+    maxOffNadirDeg: 30,
+    daylightOnly: true,
+    blurb: 'kompsat7',
+  },
+  {
+    norad: [63229],
+    displayName: 'SpaceEye-T',
+    operator: 'Satrec Initiative',
+    category: 'commercial-optical',
+    resolutionM: 0.25,
+    maxOffNadirDeg: 30,
+    daylightOnly: true,
+    blurb: 'spaceEyeT',
+  },
+  {
+    namePattern: '^NUSAT-',
+    operator: 'Satellogic',
+    category: 'commercial-optical',
+    resolutionM: 1,
+    maxOffNadirDeg: 30,
+    daylightOnly: true,
+    blurb: 'satellogic',
+  },
+  {
+    namePattern: '^GRUS-1[A-E]$',
+    operator: 'Axelspace',
+    category: 'commercial-optical',
+    resolutionM: 2.5,
+    maxOffNadirDeg: 30,
+    daylightOnly: true,
+    blurb: 'grus',
+  },
+  {
+    namePattern: '^GRUS-3(ALPHA|[A-G])$',
+    operator: 'Axelspace',
+    category: 'commercial-optical',
+    resolutionM: 2.2,
+    maxOffNadirDeg: 30,
+    daylightOnly: true,
+    blurb: 'grus',
+  },
+  {
+    // 2A and 2B are at the end of their planned lives, and nothing says whether they still image: left out.
+    namePattern: '^CARTOSAT-2[C-F]$',
+    operator: 'ISRO',
+    category: 'commercial-optical',
+    resolutionM: 0.65,
+    maxOffNadirDeg: 30,
+    daylightOnly: true,
+    blurb: 'cartosat',
+  },
+  {
+    namePattern: '^CARTOSAT-3$',
+    operator: 'ISRO',
+    category: 'commercial-optical',
+    resolutionM: 0.28,
+    maxOffNadirDeg: 30,
+    daylightOnly: true,
+    blurb: 'cartosat',
+  },
+  {
+    namePattern: '^IRIDE-MS1-EAGLET 2-\\d+$',
+    operator: 'ASI / ESA',
+    category: 'commercial-optical',
+    resolutionM: 2,
+    maxOffNadirDeg: 30,
+    daylightOnly: true,
+    blurb: 'iride',
+  },
+  {
+    // The HEO satellites' pixel is not published.
+    namePattern: '^IRIDE-MS2-HEO-\\d+$',
+    operator: 'ASI / ESA',
+    category: 'commercial-optical',
+    maxOffNadirDeg: 30,
+    daylightOnly: true,
+    blurb: 'iride',
+  },
+  {
     namePattern: '^JILIN',
     operator: 'Chang Guang Satellite',
     category: 'commercial-optical',
@@ -616,7 +693,8 @@ export const PROFILES: readonly (SatProfile & { blurb: SatBlurb })[] = [
     blurb: 'gaofen2',
   },
   {
-    namePattern: '^GAOFEN-7$',
+    // "GAOFEN-7" until a second one flew; the catalog now numbers both.
+    namePattern: '^GAOFEN-7( 0\\d)?$',
     operator: 'CNSA',
     category: 'commercial-optical',
     resolutionM: 0.65,
@@ -780,12 +858,23 @@ export const PROFILES: readonly (SatProfile & { blurb: SatBlurb })[] = [
     operator: 'NASA / ISRO',
     category: 'radar',
     swathKm: 242,
-    maxOffNadirDeg: 40,
+    // The picture as it is shown (imagery/nisar.ts), like Sentinel-1's.
+    resolutionM: 20,
+    // Its swath's far edge, measured: places on the edge of its images were 40.8° and 40.9° off nadir.
+    maxOffNadirDeg: 41.5,
+    openArchive: true,
     blurb: 'nisar',
   },
   {
     namePattern: '^SUPERVIEW NEO-2 ',
     operator: 'Siwei',
+    category: 'radar',
+    maxOffNadirDeg: 40,
+    blurb: 'superviewNeo2',
+  },
+  {
+    namePattern: '^PIESAT-[12] ([A-D]|\\d\\d)$',
+    operator: 'PIESAT',
     category: 'radar',
     maxOffNadirDeg: 40,
     blurb: 'superviewNeo2',
@@ -884,6 +973,9 @@ const BRAND_CASE: Record<string, string> = {
   GLOBAL: 'BlackSky Global',
   OBJECT: 'Object',
   SKYMED: 'SkyMed',
+  NUSAT: 'NuSat',
+  CARTOSAT: 'Cartosat',
+  EAGLET: 'Eaglet',
 }
 
 /**

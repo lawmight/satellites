@@ -140,7 +140,7 @@ const results: typeof en = {
       const out: Part[] = [strong(f.int(o.detailed)), `\u00a0${detailed} (Sentinel-2, Landsat, 10–30\u00a0m)`]
       const mosaics = pl(o.mosaics, 'mosaico meteorológico diario', 'mosaicos meteorológicos diarios')
       if (o.mosaics) out.push(' · ', strong(f.int(o.mosaics)), `\u00a0${mosaics} (250–375\u00a0m)`)
-      if (o.radar) out.push(' · ', strong(f.int(o.radar)), `\u00a0${pl(o.radar, 'imagen de radar', 'imágenes de radar')} (Sentinel-1, 20\u00a0m)`)
+      if (o.radar) out.push(' · ', strong(f.int(o.radar)), `\u00a0${pl(o.radar, 'imagen de radar', 'imágenes de radar')} (20\u00a0m)`)
       if (o.geo)
         out.push(
           ' · ',
@@ -223,9 +223,8 @@ const results: typeof en = {
       `${dayMonth(from.ms, 'UTC')} ${from.time} → ${dayMonth(to.ms, 'UTC')} ${to.time} UTC`,
     ],
     percent: (pct: number) => `${f.int(pct)}%`,
-    slow: 'Planetary Computer y la NASA generan cada imagen cuando se pide; este paso puede tardar unos segundos.',
-    verySlow:
-      'Los archivos de imágenes tardan en responder. Si no responden, mostraremos igualmente las pasadas a partir de la geometría orbital y lo diremos.',
+    slow: 'Seguimos cargando. El espacio queda bastante lejos.',
+    verySlow: 'Las fotos de los satélites se lo están tomando con calma.',
     sharedAlt: (sat: string | undefined, place: string) => `Imagen de ${place} tomada por ${sat ?? 'un satélite'}, compartida contigo.`,
     sharedCaption: (sat: string | undefined, place: string, when?: PlaceWhen): Rich => [
       strong('Compartido contigo'),
@@ -313,6 +312,7 @@ const results: typeof en = {
     sentinel2: (m: number) => `Sentinel-2 L2A · ${m}\u00a0m`,
     landsat: (m: number) => `Landsat C2 L2 · ${m}\u00a0m`,
     sentinel1: (m: number) => `Radar de Sentinel-1 · ${m}\u00a0m`,
+    nisar: (m: number) => `Radar de NISAR · ${m}\u00a0m`,
     other: (m: number) => `${m}\u00a0m`,
   },
   pixel: { m: (m: number) => `${m}\u00a0m`, km: (km: number) => `${km}\u00a0km` },
@@ -321,6 +321,9 @@ const results: typeof en = {
   timelapse: {
     title: 'Time-lapse',
     sub: 'Este lugar, año a año',
+    noEarly: 'No hay ninguna foto antigua despejada de aquí',
+    finding: 'Buscando la foto despejada más antigua',
+    noAnswer: 'El archivo no respondió',
   },
   colophon: {
     ask: 'Ayuda a que Watched siga siendo gratis :)',

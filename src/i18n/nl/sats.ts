@@ -29,9 +29,7 @@ const sats: typeof en = {
 
     noaaViirs: 'De VIIRS-camera bestrijkt een strook van 3.040 km en brengt twee keer per dag de hele planeet in beeld.',
     /** nl.md §2, word for word */
-    suomiNpp: 'De eerste VIIRS-camera in een baan om de aarde, die sinds 2011 een strook van 3.040 km bestrijkt.',
     /** nl.md §2, word for word: present tense with `sinds` */
-    terra: 'De MODIS-camera kijkt sinds 1999 naar de hele planeet, 2.330 km tegelijk.',
     aqua: 'De MODIS-camera kijkt sinds 2002 naar de hele planeet, 2.330 km tegelijk.',
     metop: 'Europese weersatelliet in een polaire baan; de AVHRR-camera bestrijkt een strook van 2.900 km met 1,1 km per pixel.',
     sentinel3: 'Het instrument OLCI legt de kleur van land en oceaan vast in 21 banden, over een strook van 1.270 km.',
@@ -84,6 +82,12 @@ const sats: typeof en = {
     spot7: 'Tweeling van SPOT 6; Azerbeidzjan exploiteert de satelliet als Azersky.',
     kompsat3: 'Zuid-Koreaanse camera met panchromatische pixels van 70 cm.',
     kompsat3a: 'Zuid-Koreaanse camera met panchromatische pixels van 55 cm en een infraroodkanaal.',
+    kompsat7: 'Zuid-Koreaanse camera met panchromatische pixels van 30 cm.',
+    spaceEyeT: 'Zuid-Koreaanse camera met panchromatische pixels van 25 cm.',
+    satellogic: 'Een NewSat-camera van Satellogic met pixels van ongeveer 1 m of fijner.',
+    grus: 'Japanse commerciële camera met pixels van ongeveer 2,5 m of fijner.',
+    cartosat: 'Indiase overheidssatelliet met panchromatische pixels kleiner dan een meter.',
+    iride: 'Kleine beeldsatelliet van het Italiaanse aardobservatieprogramma IRIDE.',
     jilin1: 'Onderdeel van Jilin-1, een Chinese commerciële constellatie met pixels kleiner dan een meter.',
     superview: 'Chinese commerciële camera met pixels van ongeveer 50 cm of fijner.',
     gaofenWideField: 'Chinese overheidssatelliet met panchromatische pixels van 2 m en groothoekcamera’s met pixels van 16 m.',

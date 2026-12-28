@@ -26,9 +26,7 @@ const sats: typeof en = {
 
     // ── Weather satellites in polar orbit ──
     noaaViirs: 'Il suo strumento VIIRS scandisce una fascia di 3040 km e copre tutto il pianeta due volte al giorno.',
-    suomiNpp: 'Il primo strumento VIIRS in orbita: scandisce una fascia di 3040 km dal 2011.',
     /** "has watched": the product verb, *osservare*, in the present with *dal* (ongoing since) */
-    terra: 'Il suo strumento MODIS osserva tutto il pianeta, 2330 km alla volta, dal 1999.',
     aqua: 'Il suo strumento MODIS osserva tutto il pianeta, 2330 km alla volta, dal 2002.',
     metop: 'Satellite meteo europeo in orbita polare; il suo strumento AVHRR copre una fascia di 2900 km con pixel da 1,1 km.',
     sentinel3: 'Il suo strumento OLCI riprende il colore delle terre emerse e degli oceani in 21 bande, su una fascia di 1270 km.',
@@ -74,6 +72,12 @@ const sats: typeof en = {
     spot7: 'Gemello di SPOT 6, gestito dall’Azerbaigian con il nome di Azersky.',
     kompsat3: 'Satellite coreano con pixel pancromatici da 70 cm.',
     kompsat3a: 'Satellite coreano con pixel pancromatici da 55 cm e un canale infrarosso.',
+    kompsat7: 'Satellite coreano con pixel pancromatici da 30 cm.',
+    spaceEyeT: 'Satellite coreano con pixel pancromatici da 25 cm.',
+    satellogic: 'Satellite NewSat di Satellogic, con pixel da circa 1 m o meno.',
+    grus: 'Satellite commerciale giapponese con pixel da circa 2,5 m o meno.',
+    cartosat: 'Satellite governativo indiano con pixel pancromatici submetrici.',
+    iride: 'Piccolo satellite per immagini del programma italiano di osservazione della Terra IRIDE.',
     jilin1: 'Fa parte della costellazione commerciale cinese Jilin-1, con risoluzione submetrica.',
     superview: 'Satellite commerciale cinese con pixel da circa 50 cm o meno.',
     gaofenWideField: 'Satellite governativo cinese con fotocamere pancromatiche da 2 m e a grande campo da 16 m.',

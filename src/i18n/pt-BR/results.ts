@@ -151,7 +151,7 @@ const results: typeof en = {
       ]
       if (o.mosaics)
         out.push(' · ', strong(f.int(o.mosaics)), ` ${pl(o.mosaics, 'mosaico meteorológico diário', 'mosaicos meteorológicos diários')} (250–375 m)`)
-      if (o.radar) out.push(' · ', strong(f.int(o.radar)), ` ${pl(o.radar, 'imagem de radar', 'imagens de radar')} (Sentinel-1, 20 m)`)
+      if (o.radar) out.push(' · ', strong(f.int(o.radar)), ` ${pl(o.radar, 'imagem de radar', 'imagens de radar')} (20 m)`)
       if (o.geo)
         out.push(
           ' · ',
@@ -238,9 +238,8 @@ const results: typeof en = {
       `${dayMonth(from.ms, 'UTC')} ${from.time} → ${dayMonth(to.ms, 'UTC')} ${to.time} UTC`,
     ],
     percent: (pct: number) => `${f.int(pct)}%`,
-    slow: 'O Planetary Computer e a NASA geram as imagens na hora; esta etapa pode levar alguns segundos.',
-    verySlow:
-      'Os arquivos de imagens estão demorando a responder. Se não responderem, as passagens aparecem mesmo assim, calculadas pela geometria orbital, e avisamos.',
+    slow: 'Ainda carregando. O espaço fica bem longe.',
+    verySlow: 'As fotos dos satélites estão sem pressa nenhuma.',
     // *do satélite {sat}*: the noun makes the contraction safe (§5); a shared picture never comes from a station.
     sharedAlt: (sat: string | undefined, place: string) =>
       sat ? `Imagem do satélite ${sat} compartilhada com você: ${place}.` : `Imagem de satélite compartilhada com você: ${place}.`,
@@ -333,6 +332,7 @@ const results: typeof en = {
     sentinel2: (m: number) => `Sentinel-2 L2A · ${m} m`,
     landsat: (m: number) => `Landsat C2 L2 · ${m} m`,
     sentinel1: (m: number) => `Radar do Sentinel-1 · ${m} m`,
+    nisar: (m: number) => `Radar do NISAR · ${m} m`,
     other: (m: number) => `${m} m`,
   },
   pixel: { m: (m: number) => `${m} m`, km: (km: number) => `${km} km` },
@@ -341,6 +341,9 @@ const results: typeof en = {
   timelapse: {
     title: 'Time-lapse',
     sub: 'Este lugar, ano a ano',
+    noEarly: 'Nenhuma foto antiga limpa daqui',
+    finding: 'Buscando a foto limpa mais antiga',
+    noAnswer: 'O arquivo não respondeu',
   },
   colophon: {
     ask: 'Ajude o Watched a continuar grátis :)',

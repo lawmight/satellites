@@ -153,7 +153,7 @@ const results: typeof en = {
       }
       if (o.radar) {
         const radar = f.plural(o.radar, { one: 'радарний знімок', few: 'радарні знімки', many: 'радарних знімків', other: 'радарного знімка' })
-        out.push(' · ', strong(int(o.radar)), `\u00a0${radar} (Sentinel-1, 20\u00a0м)`)
+        out.push(' · ', strong(int(o.radar)), `\u00a0${radar} (20\u00a0м)`)
       }
       if (o.geo) {
         out.push(
@@ -238,9 +238,8 @@ const results: typeof en = {
       `${dayMonth(from.ms, 'UTC')} ${from.time} → ${dayMonth(to.ms, 'UTC')} ${to.time}\u00a0UTC`,
     ],
     percent: (pct: number) => `${f.int(pct)}%`,
-    slow: 'Planetary Computer і NASA готують знімки на запит. Цей крок може тривати кілька секунд.',
-    verySlow:
-      'Архіви знімків відповідають повільно. Якщо вони не відповідять, ми все одно покажемо прольоти за геометрією орбіт і скажемо про це.',
+    slow: 'Ще завантажуємо. Космос доволі далеко.',
+    verySlow: 'Супутникові знімки нікуди не поспішають.',
     sharedAlt: (sat: string | undefined, place: string) =>
       `Знімок із ${satGen(sat)}: ${title(place)} З тобою поділилися цим знімком.`,
     // The day goes before the sentence, so the sentence about the place keeps its full stop at the end.
@@ -332,6 +331,7 @@ const results: typeof en = {
     sentinel2: (m: number) => `Sentinel-2 L2A · ${m}\u00a0м`,
     landsat: (m: number) => `Landsat C2 L2 · ${m}\u00a0м`,
     sentinel1: (m: number) => `Радар Sentinel-1 · ${m}\u00a0м`,
+    nisar: (m: number) => `Радар NISAR · ${m}\u00a0м`,
     other: (m: number) => `${m}\u00a0м`,
   },
   pixel: { m: (m: number) => `${m}\u00a0м`, km: (km: number) => `${km}\u00a0км` },
@@ -340,6 +340,9 @@ const results: typeof en = {
   timelapse: {
     title: 'Таймлапс',
     sub: 'Це місце рік за роком',
+    noEarly: 'Ясного давнього знімка цього місця немає',
+    finding: 'Пошук найдавнішого ясного знімка',
+    noAnswer: 'Архів не відповів',
   },
   colophon: {
     ask: 'Допоможіть Watched лишатися безплатним :)',

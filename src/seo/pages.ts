@@ -189,10 +189,10 @@ export function homeFallback(featured: readonly SeoPlace[]): string {
 <p>Enter any place on Earth. Watched shows every satellite that passed over it in the last 7 days, and the actual pictures they took. Free, no sign-up. The orbit maths runs in your browser.</p>
 <h2>What it does</h2>
 <ul>
-<li>Finds the passes. Your browser replays the week’s orbits for about 400 imaging, weather, radar and crewed satellites and notes every time one could see your spot.</li>
-<li>Finds the images. It searches the Sentinel-2, Landsat and Sentinel-1 radar archives and NASA’s and EUMETSAT’s weather imagery, matches each image to the pass that took it, and checks whether your spot was under cloud.</li>
+<li>Finds the passes. Your browser replays the week’s orbits for about 500 imaging, weather, radar and crewed satellites and notes every time one could see your spot.</li>
+<li>Finds the images. It searches the Sentinel-2, Landsat, and Sentinel-1 and NISAR radar archives and NASA’s and EUMETSAT’s weather imagery, matches each image to the pass that took it, and checks whether your spot was under cloud.</li>
 <li>Replays a pass. The satellite flies its real track while its swath sweeps the place, then the photo develops line by line in the direction of flight.</li>
-<li>Plays a time-lapse. One clear Sentinel-2 look a year since 2015, the same 10 km square every time.</li>
+<li>Plays a time-lapse. Photos of the same ground since the 1980s, about three years apart, from Landsat and lately Sentinel-2, where enough of them are clear; or one clear Sentinel-2 look a year since 2015.</li>
 </ul>
 <h2>What “watched” means</h2>
 ${labelsHtml}
@@ -210,14 +210,14 @@ export function placeFallback(place: SeoPlace, near: readonly SeoPlace[]): strin
 <noscript><p class="doc-note">Watched computes satellite passes in your browser, so it needs JavaScript. This page says what it shows for this place.</p></noscript>
 <p class="doc-crumbs">${link('/', 'Watched')} / ${link(PLACE_PREFIX, 'Places')}</p>
 <h1>${esc(place.label)}: this week’s satellite images and passes</h1>
-<p>Every satellite that passed over ${esc(fullName(place))} in the last 7 days, and the actual pictures they took. The page computes the week’s passes in your browser when it opens, then finds the images in the public archives: Sentinel-2 and Landsat photos, Sentinel-1 radar, and NASA’s and EUMETSAT’s weather imagery.</p>
+<p>Every satellite that passed over ${esc(fullName(place))} in the last 7 days, and the actual pictures they took. The page computes the week’s passes in your browser when it opens, then finds the images in the public archives: Sentinel-2 and Landsat photos, Sentinel-1 and NISAR radar, and NASA’s and EUMETSAT’s weather imagery.</p>
 <p class="doc-meta">${esc(coordinates(place.lat, place.lon))}</p>
 <h2>What each pass is called</h2>
 ${labelsHtml}
 <h2>Also here</h2>
 <ul>
 <li>A replay of any pass: the satellite on its real track, its swath crossing ${esc(place.label)}, then the image it took.</li>
-<li>A time-lapse of ${esc(place.label)}: one clear Sentinel-2 look a year since 2015, the same 10 km square every time.</li>
+<li>A time-lapse of ${esc(place.label)}: Photos of the same ground since the 1980s, about three years apart, from Landsat and lately Sentinel-2, where enough of them are clear; or one clear Sentinel-2 look a year since 2015.</li>
 </ul>
 <h2>What it cannot see</h2>
 <p>${esc(LIMITS)}</p>
@@ -301,6 +301,7 @@ export function directoryPage(d: Directory): string {
     <meta name="twitter:card" content="summary_large_image" />
     <script type="application/ld+json">${jsonForScript({ '@context': 'https://schema.org', '@graph': graph })}</script>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
 ${d.stylesheets.map((href) => `    <link rel="stylesheet" href="${esc(href)}" />`).join('\n')}
   </head>
   <body class="doc-page">

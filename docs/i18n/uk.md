@@ -565,7 +565,7 @@ Latin, like the coordinates on the same screens («16.2°S 063.0°E») and the p
 ### 4.3 Ukraine's oblasts and cities (uk display table)
 
 The offline list stores Ukraine's places under their GeoNames English names («Kyiv», «Kharkiv», sublabel «Kyiv City»).
-For a uk reader they are shown in Ukrainian through a display table in the uk chunk; usage stats, `record_lookup` and
+For a uk reader they are shown in Ukrainian through a display table in the uk chunk; usage stats and
 shares keep the English label (`Place.canonicalLabel`), so counts never split by language.
 
 The 27 first-level names, as the Constitution lists them (official names are never "corrected": the city is Дніпро,
@@ -1166,7 +1166,7 @@ Results
 | Weather satellites still swept it in infrared, 42 times. | Метеосупутники однаково сканували це місце в інфрачервоному діапазоні: 42 рази. |
 | Sentinel-2 or Landsat crossed it 3 times in daylight, but no scene has been published yet. | Sentinel-2 або Landsat пролітали тут удень 3 рази, але жодного кадру ще не оприлюднено. |
 | No open imaging satellite crossed it in daylight. | Удень тут не пролітав жоден супутник, що оприлюднює свої знімки. |
-| 12 detailed images (Sentinel-2, Landsat, 10–30 m) · 3 daily weather mosaics (250–375 m) · 2 radar images (Sentinel-1, 20 m) · 1,008 full-disc images from geostationary weather satellites (2–5 km; the newest of each is shown). 1,204 passes from 412 imaging and crewed satellites checked. | 12 детальних знімків (Sentinel-2, Landsat, 10–30 м) · 3 добові мозаїки (250–375 м) · 2 радарні знімки (Sentinel-1, 20 м) · 1 008 знімків повного диска з геостаціонарних метеосупутників (2–5 км; показано найновіший знімок кожного). Перевірено 1 204 прольоти 412 знімальних і пілотованих супутників. |
+| 12 detailed images (Sentinel-2, Landsat, 10–30 m) · 3 daily weather mosaics (250–375 m) · 2 radar images (20 m) · 1,008 full-disc images from geostationary weather satellites (2–5 km; the newest of each is shown). 1,204 passes from 412 imaging and crewed satellites checked. | 12 детальних знімків (Sentinel-2, Landsat, 10–30 м) · 3 добові мозаїки (250–375 м) · 2 радарні знімки (20 м) · 1 008 знімків повного диска з геостаціонарних метеосупутників (2–5 км; показано найновіший знімок кожного). Перевірено 1 204 прольоти 412 знімальних і пілотованих супутників. |
 | Photos · All · Detailed · Weather · Radar | Знімки · Усі · Детальні · Погода · Радар |
 | Closest look · Last clear look · Clouded over · Daily mosaic | Кадр зблизька · Останній ясний кадр · Під хмарами · Добова мозаїка |
 | This week's passes saw mostly cloud · Here's the last clear look | Цього тижня на знімках переважно хмари · Ось останній ясний кадр |
@@ -1261,7 +1261,7 @@ new is stored, and an English visitor downloads exactly what they did before.
 2. **Ukrainian names for Ukraine's places** (done 2026-11-22, and it answers Cyrillic searches offline too, so item 1's
    transliteration was not needed: «Київ» finds Kyiv): the §4.3 display table applied to the offline list's labels and
    sublabels for a uk reader; `canonicalLabel` keeps the English for
-   stats, `record_lookup` and shares. The uk card and share page apply the same table to a stored English label (it is
+   stats and shares. The uk card and share page apply the same table to a stored English label (it is
    imported by `api/_lib/i18n/card/uk.ts`; no request).
 3. **Fonts** (§6.10): ≈ 34 kB (sans) + ≤ 25 kB (accent instance) + 17.2 kB (mono, already declared) ≈ 76 kB, once, for
    uk visitors only (unicode-range), preloaded by boot in parallel with the app, cached as immutable. Static files on

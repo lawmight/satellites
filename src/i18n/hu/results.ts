@@ -179,7 +179,7 @@ const results: typeof en = {
         `${o.detailed ? '\u00a0' : ' '}részletes fotó (Sentinel-2, Landsat, 10–30\u00a0m)`,
       ]
       if (o.mosaics) out.push(' · ', strong(f.int(o.mosaics)), '\u00a0időjárási mozaik (napi, 250–375\u00a0m)')
-      if (o.radar) out.push(' · ', strong(f.int(o.radar)), '\u00a0radarfelvétel (Sentinel-1, 20\u00a0m)')
+      if (o.radar) out.push(' · ', strong(f.int(o.radar)), '\u00a0radarfelvétel (20\u00a0m)')
       // «műholdaktól», the source; «műholdakról» would also read "about satellites".
       const geo = '\u00a0teljes korongos felvétel geostacionárius időjárási műholdaktól (2–5\u00a0km; mindegyiktől a legfrissebbet mutatjuk)'
       if (o.geo) out.push(' · ', strong(f.int(o.geo)), geo)
@@ -297,9 +297,8 @@ const results: typeof en = {
     ],
     percent: (pct: number) => f.pct(pct),
     // Two sentences where English has a semicolon: the clauses share no subject (§2.2).
-    slow: 'A Planetary Computer és a NASA minden felvételt kérésre állít elő. Ez a lépés eltarthat néhány másodpercig.',
-    verySlow:
-      'A képarchívumok lassan válaszolnak. Ha nem válaszolnak, az áthaladásokat akkor is megmutatjuk a pályageometria alapján, és ezt jelezzük.',
+    slow: 'Még töltődik. Az űr elég messze van.',
+    verySlow: 'A műholdképek nem sietik el a dolgot.',
     // The place before a colon; the satellite keeps its name bare before our possessed noun («a Sentinel-2C
     // felvétele»), never «felvétel Waterlooról» (§5.1, §5.2).
     sharedAlt: (sat: string | undefined, place: string) => `${place}: ${theSat(sat)} felvétele, megosztva veled.`,
@@ -410,6 +409,7 @@ const results: typeof en = {
     sentinel2: (m: number) => `Sentinel-2 L2A · ${m}\u00a0m`,
     landsat: (m: number) => `Landsat C2 L2 · ${m}\u00a0m`,
     sentinel1: (m: number) => `Sentinel-1 radar · ${m}\u00a0m`,
+    nisar: (m: number) => `NISAR radar · ${m}\u00a0m`,
     other: (m: number) => `${m}\u00a0m`,
   },
   pixel: { m: (m: number) => `${m}\u00a0m`, km: (km: number) => `${km}\u00a0km` },
@@ -420,6 +420,9 @@ const results: typeof en = {
   timelapse: {
     title: 'Évről évre',
     sub: 'Ez a hely az évek során',
+    noEarly: 'Innen nincs felhőtlen régi felvétel',
+    finding: 'A legrégebbi felhőtlen felvétel keresése',
+    noAnswer: 'Az archívum nem válaszolt',
   },
   colophon: {
     // The brand as a subject takes no suffix (§2.3).

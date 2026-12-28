@@ -151,7 +151,7 @@ const results: typeof en = {
     counted: (o: { detailed: number; mosaics: number; radar: number; geo: number; passes: number; satellites: number }): Rich => {
       const out: Part[] = [strong(f.int(o.detailed)), ' 張精細影像（Sentinel-2、Landsat，10–30 m）']
       if (o.mosaics) out.push('· ', strong(f.int(o.mosaics)), ' 張每日氣象拼接影像（250–375 m）')
-      if (o.radar) out.push('· ', strong(f.int(o.radar)), ' 張雷達影像（Sentinel-1，20 m）')
+      if (o.radar) out.push('· ', strong(f.int(o.radar)), ' 張雷達影像（20 m）')
       if (o.geo) out.push('· ', strong(f.int(o.geo)), ' 張地球同步氣象衛星的全圓盤影像（2–5 km；各顯示最新一張）')
       out.push(`。${checkedZh(o.passes, o.satellites)}`)
       return out
@@ -255,8 +255,8 @@ const results: typeof en = {
     },
     percent: (pct: number) => `${f.int(pct)}%`,
     /** 收到請求才產生, never 即時 (that is "Live") */
-    slow: 'Planetary Computer 和 NASA 的影像都是收到請求才產生的，這一步可能需要幾秒。',
-    verySlow: '影像庫回應很慢。如果一直沒有回應，過境仍會依軌道幾何顯示，我們也會註明。',
+    slow: '仍在載入。太空有點遠。',
+    verySlow: '衛星照片正在慢悠悠地趕來。',
     /**
      * "Sentinel-2C 的 Waterloo 影像，有人分享給你。" (as gallery.photoAlt; no 拍攝, no 照片: it may be radar). Nameless:
      * "Waterloo 的衛星影像，有人分享給你。": "A satellite image" is the compound, not "an image of one satellite's", so
@@ -366,6 +366,7 @@ const results: typeof en = {
     sentinel2: (m: number) => `Sentinel-2 L2A · ${m} m`,
     landsat: (m: number) => `Landsat C2 L2 · ${m} m`,
     sentinel1: (m: number) => `Sentinel-1 雷達 · ${m} m`,
+    nisar: (m: number) => `NISAR 雷達 · ${m} m`,
     other: (m: number) => `${m} m`,
   },
   /** Whole numbers, never grouped */
@@ -375,6 +376,9 @@ const results: typeof en = {
   timelapse: {
     title: '縮時影像',
     sub: '這個地點，逐年變化',
+    noEarly: '這裡沒有無雲的早期影像',
+    finding: '正在尋找最早的無雲影像',
+    noAnswer: '影像庫沒有回應',
   },
   colophon: {
     ask: '幫 Watched 保持免費 :)',

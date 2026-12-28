@@ -80,8 +80,11 @@ const LEGS_SAMPLE = 0.25
  *   t_camera   then for the readout's dwell and the camera's flight (1.8 s after the search at least)
  *   t_settle   then for the final report and the clear cover (the weather checks' budget)
  *   t_hero     then for the lead photo to be downloaded, toned and decoded
- * The three `e_` are the engine's own clocks, each from its start: the orbit catalog's arrival (0 once it is loaded),
- * the pass search, the archive's answer. `ahead`: how long before the search was on screen its engine had started
+ * The first three `e_` are the engine's own clocks, each from its start: the orbit catalog's arrival (0 once it is loaded),
+ * the pass search, the archive's answer. `e_photo`: the lead photo's own clock, from asking the archive for it to having
+ * it decoded, or to the moment the results stopped waiting for it (`t_hero` is only the end of that wait, the part
+ * nothing else covers). Left out for a photo asked for before the search began: an earlier search's, or one begun with the
+ * suggestions (likelySearch.ts). `ahead`: how long before the search was on screen its engine had started
  * (a link's). A leg whose mark is missing is left out; nothing here names a place.
  *
  * `markAt(name)`: when the controller last set its mark `overflight:<name>`. `t0`: when this search began on screen.
@@ -98,14 +101,20 @@ export function searchLegs(t0: number, markAt: (name: string) => number | undefi
   const camera = own('camera-window')
   const settled = own('report-settled') ?? own('report-unsettled')
   const begun = markAt('engine-run')
+  const asked = markAt('photo-asked')
+  const ready = own('hero-ready')
+  // Asked for by this search: a photo from before it began was in hand already.
+  const photoFrom = asked !== undefined && ready !== undefined && begun !== undefined && asked >= begun ? asked : undefined
+  const done = markAt('photo-done')
   return {
     t_report: between(t0, report),
     t_camera: between(report, camera),
     t_settle: between(camera, settled),
-    t_hero: between(settled, own('hero-ready')),
+    t_hero: between(settled, ready),
     e_catalog: ms(timings?.catalogMs),
     e_passes: ms(timings?.passesMs),
     e_archive: ms(timings?.archiveMs),
+    e_photo: between(photoFrom, done !== undefined && photoFrom !== undefined && done >= photoFrom ? done : ready),
     ahead: begun !== undefined && begun < t0 ? ms(t0 - begun) : undefined,
   }
 }
@@ -222,7 +231,11 @@ export function initTelemetry({ useApp, getSatInfo, canonicalPlace, cityLevelLab
     const m = scrubMessage(msg)
     if (m) track('error', { where, msg: m })
   }
-  addEventListener('error', (e) => onError('window', e.message || (e.error as Error | undefined)?.message))
+  addEventListener('error', (e) => {
+    // Chrome says only "Uncaught " for a DOMException handed to reportError (AppBoundary): the error says the rest.
+    const err = e.error as Partial<Error> | null | undefined
+    onError('window', /^Uncaught\s*$/.test(e.message) && err?.message ? `Uncaught ${err.name}: ${err.message}` : e.message || err?.message)
+  })
   addEventListener('unhandledrejection', (e) => {
     const r = e.reason as unknown
     onError('promise', r instanceof Error ? `${r.name}: ${r.message}` : r)

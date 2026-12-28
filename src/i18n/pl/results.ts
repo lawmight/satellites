@@ -175,7 +175,7 @@ const results: typeof en = {
       }
       if (o.radar) {
         const radar = f.plural(o.radar, { one: 'obraz radarowy', few: 'obrazy radarowe', many: 'obrazów radarowych', other: 'obrazu radarowego' })
-        out.push(' · ', strong(int(o.radar)), `\u00a0${radar} (Sentinel-1, 20\u00a0m)`)
+        out.push(' · ', strong(int(o.radar)), `\u00a0${radar} (20\u00a0m)`)
       }
       if (o.geo) {
         out.push(
@@ -271,9 +271,8 @@ const results: typeof en = {
       `${dayMonth(from.ms, 'UTC')} ${from.time} → ${dayMonth(to.ms, 'UTC')} ${to.time}\u00a0UTC`,
     ],
     percent: (pct: number) => `${f.int(pct)}%`,
-    slow: 'Planetary Computer i\u00a0NASA renderują obrazy na żądanie; ten krok może potrwać kilka sekund.',
-    verySlow:
-      'Archiwa obrazów odpowiadają powoli. Jeśli nie odpowiedzą, pokażemy przeloty z\u00a0samej geometrii orbit i\u00a0powiemy o\u00a0tym.',
+    slow: 'Wciąż wczytujemy. Kosmos jest dość daleko.',
+    verySlow: 'Zdjęciom satelitarnym wyraźnie się nie spieszy.',
     // The place before a colon; «udostępniony» agrees with «obraz».
     sharedAlt: (sat: string | undefined, place: string) => `${place}: obraz z ${ofSat(sat)}, udostępniony ci.`,
     // The day already holds its own comma («niedz., 1 lis»), so the clock follows it with a space, as in the pass list.
@@ -370,6 +369,7 @@ const results: typeof en = {
     sentinel2: (m: number) => `Sentinel-2 L2A · ${m}\u00a0m`,
     landsat: (m: number) => `Landsat C2 L2 · ${m}\u00a0m`,
     sentinel1: (m: number) => `Radar Sentinel-1 · ${m}\u00a0m`,
+    nisar: (m: number) => `Radar NISAR · ${m}\u00a0m`,
     other: (m: number) => `${m}\u00a0m`,
   },
   pixel: { m: (m: number) => `${m}\u00a0m`, km: (km: number) => `${km}\u00a0km` },
@@ -379,6 +379,9 @@ const results: typeof en = {
   timelapse: {
     title: 'Rok po roku',
     sub: 'To miejsce w\u00a0kolejnych latach',
+    noEarly: 'Brak bezchmurnego dawnego zdjęcia',
+    finding: 'Szukanie najstarszego bezchmurnego zdjęcia',
+    noAnswer: 'Archiwum nie odpowiedziało',
   },
   colophon: {
     ask: 'Pomóż utrzymać Watched za darmo :)',

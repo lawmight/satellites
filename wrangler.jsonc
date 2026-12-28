@@ -12,6 +12,10 @@
   "keep_vars": true,
   // Only these hosts write analytics and get indexed (api/_lib/env.ts isProductionHost).
   "vars": { "PRODUCTION_HOSTS": "www.watched.earth,watched.earth" },
+  // A branch's preview (`wrangler preview`; `versions upload` gives a Worker with a Durable Object no address). It
+  // inherits nothing from production: no frame cache, no bucket, no timer, an event buffer of its own. The hosts are
+  // said again because without them every host counts as the real site, which writes events and is indexed.
+  "previews": { "vars": { "PRODUCTION_HOSTS": "www.watched.earth,watched.earth" } },
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
@@ -22,15 +26,35 @@
     "run_worker_first": ["/", "/s/*", "/api/*", "/place", "/place/*"],
   },
   // The Meteosat frame cache (api/_lib/geoFill.ts): each frame is fetched from EUMETSAT once, by the timer below, and
-  // kept here as tiles that /api/geo cuts pictures from. The id is this site's namespace, named on purpose: without
+  // kept as tiles that /api/geo cuts pictures from. Here are the list of frames and the fill's state; the tiles
+  // are in the bucket below. The id is this site's namespace, named on purpose: without
   // one, wrangler takes the binding from the Worker's last uploaded version, and a branch from before the cache
   // uploads a version that has none. Every build after it then tried to create the namespace again and failed
   // ("a namespace with this account ID and title already exists", two preview builds on 2026-11-21); a production
   // deploy takes the same path. An id is not a secret and opens nothing outside this account. A fork removes the
   // `id` for its first deploy, which creates its own namespace, then writes that id here (docs/SELF-HOSTING.md).
   "kv_namespaces": [{ "binding": "GEO_FRAMES", "id": "850fcd2c858c4eaa806bd14401a57da5" }],
-  // Every minute; a run with nothing due reads one key and stops.
-  "triggers": { "crons": ["* * * * *"] },
+  // The cache's tiles (worker/geoStore.ts): R2 bills the bytes that are there, where KV went on counting tiles that
+  // had expired (12 GB billed for 0.63 GB alive, 2026-12-03). The fill deletes a frame's tiles when it is done with
+  // the frame, and the bucket's own rule deletes any tile a day old, the net under that. A bucket is named in an
+  // account, not across Cloudflare: a fork makes one of this name, with that rule (docs/SELF-HOSTING.md has the two
+  // commands), or removes this line and keeps its tiles in the namespace above.
+  // The nightly backup of the database (worker/backup.ts): private, never served. The Worker keeps its last 30 nights
+  // and removes what they no longer list. A fork makes a bucket of this name, or removes it and has no backup.
+  "r2_buckets": [
+    { "binding": "GEO_TILES", "bucket_name": "watched-geo-tiles" },
+    { "binding": "BACKUPS", "bucket_name": "watched-backups" },
+  ],
+  // The tabs' events wait here and go to the database every 10 seconds (worker/eventBuffer.ts). Declared with the
+  // older `migrations` list on purpose: the newer `exports` field makes every `wrangler versions upload` fail, which
+  // would end branch previews; with this one, only an upload that adds a class fails, until a deploy of main has
+  // created it. A rollback cannot go back past that deploy: to go around the buffer, set EVENTS_DIRECT to 1 in the
+  // dashboard. A fork's first deploy creates its own.
+  "durable_objects": { "bindings": [{ "name": "EVENTS", "class_name": "EventBuffer" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["EventBuffer"] }],
+  // Every minute; a run with nothing due reads one key and stops. Once a night at 07:37 UTC, the backup
+  // (worker/index.ts BACKUP_CRON).
+  "triggers": { "crons": ["* * * * *", "37 7 * * *"] },
   // satori imports harfbuzzjs; the package's own loader compiles WebAssembly at runtime, which Workers refuse.
   "alias": { "harfbuzzjs": "./worker/harfbuzz.ts" },
   // Fonts and the default plate arrive as bytes; .wasm files are compiled at deploy time by wrangler's default rule.

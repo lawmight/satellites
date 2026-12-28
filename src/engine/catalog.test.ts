@@ -114,8 +114,11 @@ describe('profiles', () => {
   const cat = loadTestCatalog()
 
   it('every exact NORAD id exists in the catalog under the expected name', () => {
+    // Suomi NPP was decommissioned on 2026-11-02 and left the catalog on 2026-12-21. Its profile stays: shares made
+    // from its images still name it.
+    const retired = new Set([37849])
     const missing: string[] = []
-    for (const p of PROFILES) for (const id of p.norad ?? []) if (!cat.byNorad.has(id)) missing.push(`${p.displayName ?? p.namePattern} ${id}`)
+    for (const p of PROFILES) for (const id of p.norad ?? []) if (!retired.has(id) && !cat.byNorad.has(id)) missing.push(`${p.displayName ?? p.namePattern} ${id}`)
     expect(missing).toEqual([])
     expect(cat.byNorad.get(40697)?.name).toBe('SENTINEL-2A')
     expect(cat.byNorad.get(49260)?.name).toBe('LANDSAT 9')
@@ -134,6 +137,7 @@ describe('profiles', () => {
   it('keeps families apart', () => {
     expect(resolveProfile(0, 'JILIN-1 GAOFEN 03D09')?.operator).toBe('Chang Guang Satellite')
     expect(resolveProfile(0, 'GAOFEN-3 02')?.category).toBe('radar')
+    expect(resolveProfile(0, 'GAOFEN-7 02')?.swathKm).toBe(20)
     expect(resolveProfile(0, 'GAOFEN-13 01')).toBeUndefined() // geostationary, not an LEO imager
     expect(resolveProfile(0, 'SUPERVIEW NEO-2 01')?.category).toBe('radar')
     expect(resolveProfile(0, 'SUPERVIEW NEO-1 01')?.category).toBe('commercial-optical')
@@ -154,6 +158,9 @@ describe('profiles', () => {
     expect(displayNameFor('CAPELLA-14 (ACADIA-4)', p)).toBe('Capella-14')
     expect(displayNameFor('LEGION 3', resolveProfile(60452, 'LEGION 3'))).toBe('WorldView Legion 3')
     expect(displayNameFor('COSMO-SKYMED 2', resolveProfile(0, 'COSMO-SKYMED 2'))).toBe('COSMO-SkyMed 2')
+    expect(displayNameFor('NUSAT-42 (M WONENBURGER)', resolveProfile(0, 'NUSAT-42 (M WONENBURGER)'))).toBe('NuSat-42')
+    expect(displayNameFor('IRIDE-MS1-EAGLET 2-1', resolveProfile(0, 'IRIDE-MS1-EAGLET 2-1'))).toBe('IRIDE-MS1-Eaglet 2-1')
+    expect(displayNameFor('GRUS-3ALPHA', resolveProfile(0, 'GRUS-3ALPHA'))).toBe('GRUS-3ALPHA')
     expect(displayNameFor('STARLINK-1234')).toBe('STARLINK-1234')
   })
 
