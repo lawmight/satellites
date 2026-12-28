@@ -224,7 +224,10 @@ jobs:
           EOF
           )"
           issue_body="$(printf '%s\n' "$issue_body" | sed -E 's/^[[:space:]]{2}//')"
-          issue="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/issues?state=open&per_page=100" --jq ".[] | select(.pull_request == null and .title == \"${issue_title}\") | .number" | head -n 1)"
+          # Collect every page before taking one match. Piping gh into head
+          # closes the pipe early, and this step uses pipefail.
+          issue_matches="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/issues?state=open&per_page=100" --jq ".[] | select(.pull_request == null and .title == \"${issue_title}\") | .number")"
+          issue="${issue_matches%%$'\n'*}"
           set +e
           if [ -n "$issue" ]; then
             gh api -X PATCH "repos/${GITHUB_REPOSITORY}/issues/${issue}" -f title="$issue_title" -f body="$issue_body" >/dev/null
