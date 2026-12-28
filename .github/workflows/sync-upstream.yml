@@ -1,14 +1,21 @@
+# Sync this fork with dev-Armaan/satellites.
+#
+# A clean merge lands on main through the merge-upstream API.
+# A conflict opens or updates one pull request and leaves the run green,
+# so a standing conflict does not mail on every fire.
+
 name: Sync upstream
 
 on:
   schedule:
-    # A fork does not receive the parent repo's push events, so this polls.
-    # Four times an hour, off the top of the hour, when GitHub is less likely to delay the run.
-    - cron: "7,22,37,52 * * * *"
+    # Daily 06:25 UTC. A fork does not receive the parent repo's push events.
+    - cron: "25 6 * * *"
   workflow_dispatch:
 
 permissions:
   contents: write
+  pull-requests: write
+  issues: write
 
 concurrency:
   group: sync-upstream
@@ -18,21 +25,218 @@ jobs:
   sync:
     if: github.repository == 'lawmight/satellites'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      UPSTREAM_REPO: dev-Armaan/satellites
+      SYNC_BRANCH: sync/upstream-main
     steps:
+      - name: Checkout fork
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          fetch-depth: 0
+          persist-credentials: true
+
       - name: Merge upstream into main
-        env:
-          GH_TOKEN: ${{ github.token }}
+        id: merge
         run: |
           set -euo pipefail
-          response="$(gh api --method POST "repos/${GITHUB_REPOSITORY}/merge-upstream" -f branch=main)"
-          echo "$response"
-          type="$(printf '%s' "$response" | jq -r '.merge_type // empty')"
-          case "$type" in
-            fast-forward|merge|none)
-              echo "sync ok ($type)"
-              ;;
-            *)
-              echo "unexpected sync result"
+          set +e
+          response="$(gh api --method POST "repos/${GITHUB_REPOSITORY}/merge-upstream" -f branch=main 2>&1)"
+          status=$?
+          set -e
+          printf '%s\n' "$response"
+          if [ "$status" -eq 0 ]; then
+            type="$(printf '%s' "$response" | jq -r '.merge_type // empty')"
+            case "$type" in
+              fast-forward|merge|none)
+                echo "sync ok ($type)"
+                echo "clean=true" >> "$GITHUB_OUTPUT"
+                stale="$(gh api "repos/${GITHUB_REPOSITORY}/pulls?head=${GITHUB_REPOSITORY_OWNER}:${SYNC_BRANCH}&base=main&state=open" --jq '.[0].number // empty')"
+                if [ -n "$stale" ]; then
+                  gh api -X PATCH "repos/${GITHUB_REPOSITORY}/pulls/${stale}" -f state=closed >/dev/null
+                  echo "Closed stale conflict pull request #${stale}."
+                fi
+                exit 0
+                ;;
+            esac
+            echo "unexpected sync result"
+            exit 1
+          fi
+          if printf '%s' "$response" | grep -qi 'merge conflict'; then
+            echo "clean=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "upstream merge failed"
+          exit 1
+
+      - name: Open or update the conflict pull request
+        if: steps.merge.outputs.clean == 'false'
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git remote add upstream "https://github.com/${UPSTREAM_REPO}.git" 2>/dev/null \
+            || git remote set-url upstream "https://github.com/${UPSTREAM_REPO}.git"
+          git fetch --no-tags origin main
+          git fetch --no-tags origin "${SYNC_BRANCH}" || true
+          git fetch --no-tags upstream main
+          if git rev-parse --verify --quiet "origin/${SYNC_BRANCH}" >/dev/null; then
+            extra="$(git rev-list "origin/${SYNC_BRANCH}" --not origin/main upstream/main)"
+            human=""
+            if [ -n "$extra" ]; then
+              human="$(git log --no-walk --format='%an' $extra | grep -vxF 'github-actions[bot]' || true)"
+            fi
+            if [ -n "$human" ]; then
+              echo "Keeping ${SYNC_BRANCH}; it has commits that are not from the sync bot."
+              kept=true
+              if git grep -q '^<<<<<<< ' "origin/${SYNC_BRANCH}"; then
+                resolved=false
+              else
+                resolved=true
+              fi
+            fi
+          fi
+          if [ "${kept:-}" != "true" ]; then
+            git checkout -B "${SYNC_BRANCH}" "origin/main"
+            set +e
+            git merge upstream/main --no-edit
+            merge_status=$?
+            set -e
+            if [ "$merge_status" -eq 0 ]; then
+              echo "Local merge succeeded after the API reported a conflict. Retrying the merge-upstream API."
+              if gh api --method POST "repos/${GITHUB_REPOSITORY}/merge-upstream" -f branch=main; then
+                stale="$(gh api "repos/${GITHUB_REPOSITORY}/pulls?head=${GITHUB_REPOSITORY_OWNER}:${SYNC_BRANCH}&base=main&state=open" --jq '.[0].number // empty')"
+                if [ -n "$stale" ]; then
+                  gh api -X PATCH "repos/${GITHUB_REPOSITORY}/pulls/${stale}" -f state=closed >/dev/null
+                  echo "Closed stale conflict pull request #${stale}."
+                fi
+                exit 0
+              fi
+              echo "Retry of the merge-upstream API failed."
               exit 1
-              ;;
-          esac
+            fi
+            while IFS= read -r path; do
+              [ -z "$path" ] && continue
+              if [ -f "$path" ] && grep -q '^<<<<<<< ' "$path"; then
+                continue
+              fi
+              if [ -f "$path" ]; then
+                tmp=$(mktemp)
+                {
+                  echo "<<<<<<< fork"
+                  cat "$path"
+                  # A missing trailing newline would glue the separator to the last line.
+                  if [ -s "$path" ] && [ "$(tail -c 1 "$path" | wc -l)" -eq 0 ]; then
+                    echo
+                  fi
+                  echo "======="
+                  echo "deleted on the other side"
+                  echo ">>>>>>> upstream"
+                } > "$tmp"
+                mv "$tmp" "$path"
+                continue
+              fi
+              if git cat-file -e "upstream/main:${path}" 2>/dev/null; then
+                tmp=$(mktemp)
+                {
+                  echo "<<<<<<< fork"
+                  echo "deleted on the fork"
+                  echo "======="
+                  git show "upstream/main:${path}"
+                } > "$tmp"
+                if [ -s "$tmp" ] && [ "$(tail -c 1 "$tmp" | wc -l)" -eq 0 ]; then
+                  echo >> "$tmp"
+                fi
+                echo ">>>>>>> upstream" >> "$tmp"
+                mv "$tmp" "$path"
+                continue
+              fi
+              echo "::error title=Unmarked conflict::${path} conflicted without conflict markers. Resolve it by hand."
+              exit 1
+            done < <(git diff --name-only --diff-filter=U)
+            git add -A
+            git commit --no-edit -m "WIP: sync upstream/main (conflicts, needs manual resolution)"
+            if ! git push -u origin "${SYNC_BRANCH}" --force-with-lease; then
+              echo "::error title=Conflict branch push failed::Could not push ${SYNC_BRANCH}. A conflict that changes workflow files needs a token with workflows permission."
+              exit 1
+            fi
+          fi
+
+          title="chore: sync upstream/main (conflicts)"
+          if [ "${resolved:-}" = "true" ]; then
+            body="$(cat <<'EOF'
+          ## Upstream sync: resolution is on this branch
+
+          A maintainer resolved the conflict on `sync/upstream-main`.
+
+          Merge this pull request to update `main`. The next sync keeps this branch while those resolution commits remain.
+          EOF
+          )"
+          else
+            body="$(cat <<'EOF'
+          ## Upstream sync: conflicts need manual resolution
+
+          GitHub could not merge `dev-Armaan/satellites` into this fork.
+
+          Conflict markers are on `sync/upstream-main`. Resolve them, then merge this pull request.
+
+          The scheduled Sync upstream run stays green while this pull request is open.
+          EOF
+          )"
+          fi
+          body="$(printf '%s\n' "$body" | sed -E 's/^[[:space:]]{2}//')"
+          existing="$(gh api "repos/${GITHUB_REPOSITORY}/pulls?head=${GITHUB_REPOSITORY_OWNER}:${SYNC_BRANCH}&base=main&state=open" --jq '.[0].number // empty')"
+          set +e
+          if [ -n "$existing" ]; then
+            pr_out="$(gh api -X PATCH "repos/${GITHUB_REPOSITORY}/pulls/${existing}" -f title="$title" -f body="$body" 2>&1)"
+            pr_status=$?
+          else
+            pr_out="$(gh api -X POST "repos/${GITHUB_REPOSITORY}/pulls" -f title="$title" -f head="${SYNC_BRANCH}" -f base="main" -f body="$body" 2>&1)"
+            pr_status=$?
+          fi
+          set -e
+          if [ "$pr_status" -eq 0 ]; then
+            echo "Conflict pull request is up to date."
+            exit 0
+          fi
+          open_pr="$(gh api "repos/${GITHUB_REPOSITORY}/pulls?head=${GITHUB_REPOSITORY_OWNER}:${SYNC_BRANCH}&base=main&state=open" --jq '.[0].html_url // empty')"
+          if [ -n "$open_pr" ]; then
+            echo "Conflict pull request is open: ${open_pr}"
+            exit 0
+          fi
+          repo_has_issues="$(gh api "repos/${GITHUB_REPOSITORY}" --jq .has_issues)" || repo_has_issues="unknown"
+          if [ "$repo_has_issues" = "false" ]; then
+            echo "::warning title=Conflict pull request not opened::${SYNC_BRANCH} was pushed, but the pull request call failed and issues are disabled."
+            printf '%s\n' "$pr_out"
+            exit 0
+          fi
+          issue_title="Upstream sync blocked"
+          issue_body="$(cat <<EOF
+          GitHub could not merge \`dev-Armaan/satellites\` into this fork.
+
+          Conflict markers are on \`sync/upstream-main\`.
+
+          Pull request create/update failed:
+          \`\`\`
+          ${pr_out}
+          \`\`\`
+          EOF
+          )"
+          issue_body="$(printf '%s\n' "$issue_body" | sed -E 's/^[[:space:]]{2}//')"
+          issue="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/issues?state=open&per_page=100" --jq ".[] | select(.pull_request == null and .title == \"${issue_title}\") | .number" | head -n 1)"
+          set +e
+          if [ -n "$issue" ]; then
+            gh api -X PATCH "repos/${GITHUB_REPOSITORY}/issues/${issue}" -f title="$issue_title" -f body="$issue_body" >/dev/null
+            issue_status=$?
+            echo "Updated issue #${issue}."
+          else
+            issue_url="$(gh api -X POST "repos/${GITHUB_REPOSITORY}/issues" -f title="$issue_title" -f body="$issue_body" --jq .html_url)"
+            issue_status=$?
+            echo "Opened ${issue_url}."
+          fi
+          set -e
+          if [ "$issue_status" -ne 0 ]; then
+            echo "::warning title=Conflict issue not updated::The pull request call failed and the issue fallback also failed."
+            exit 0
+          fi
