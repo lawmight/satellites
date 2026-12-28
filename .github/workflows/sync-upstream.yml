@@ -113,10 +113,32 @@ jobs:
             fi
             while IFS= read -r path; do
               [ -z "$path" ] && continue
-              if [ ! -f "$path" ] || ! grep -q '^<<<<<<< ' "$path"; then
-                echo "::error title=Unmarked conflict::${path} conflicted without conflict markers. Resolve it by hand."
-                exit 1
+              if [ -f "$path" ] && grep -q '^<<<<<<< ' "$path"; then
+                continue
               fi
+              if [ -f "$path" ]; then
+                {
+                  echo "<<<<<<< fork"
+                  cat "$path"
+                  echo "======="
+                  echo "deleted on the other side"
+                  echo ">>>>>>> upstream"
+                } > "${path}.sync-conflict"
+                mv "${path}.sync-conflict" "$path"
+                continue
+              fi
+              if git cat-file -e "upstream/main:${path}" 2>/dev/null; then
+                {
+                  echo "<<<<<<< fork"
+                  echo "deleted on the fork"
+                  echo "======="
+                  git show "upstream/main:${path}"
+                  echo ">>>>>>> upstream"
+                } > "$path"
+                continue
+              fi
+              echo "::error title=Unmarked conflict::${path} conflicted without conflict markers. Resolve it by hand."
+              exit 1
             done < <(git diff --name-only --diff-filter=U)
             git add -A
             git commit --no-edit -m "WIP: sync upstream/main (conflicts, needs manual resolution)"
