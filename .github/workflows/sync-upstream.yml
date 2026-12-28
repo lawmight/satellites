@@ -82,7 +82,11 @@ jobs:
           git fetch --no-tags origin "${SYNC_BRANCH}" || true
           git fetch --no-tags upstream main
           if git rev-parse --verify --quiet "origin/${SYNC_BRANCH}" >/dev/null; then
-            human="$(git log --format='%an' "origin/main..origin/${SYNC_BRANCH}" | grep -vx 'github-actions[bot]' || true)"
+            extra="$(git rev-list "origin/${SYNC_BRANCH}" --not origin/main upstream/main)"
+            human=""
+            if [ -n "$extra" ]; then
+              human="$(git log --format='%an' $extra | grep -vx 'github-actions[bot]' || true)"
+            fi
             if [ -n "$human" ]; then
               echo "Keeping ${SYNC_BRANCH}; it has commits that are not from the sync bot."
               kept=true
