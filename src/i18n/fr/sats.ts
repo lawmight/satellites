@@ -29,8 +29,6 @@ const sats: typeof en = {
 
     // ── Weather satellites in polar orbit ──
     noaaViirs: 'Son imageur VIIRS balaie une fauchée de 3\u202f040\u00a0km et couvre toute la planète deux fois par jour.',
-    suomiNpp: 'Le premier imageur VIIRS mis en orbite, qui balaie une fauchée de 3\u202f040\u00a0km depuis 2011.',
-    terra: 'Son imageur MODIS observe toute la planète par fauchées de 2\u202f330\u00a0km depuis 1999.',
     aqua: 'Son imageur MODIS observe toute la planète par fauchées de 2\u202f330\u00a0km depuis 2002.',
     metop:
       'Satellite météo européen en orbite polaire\u202f; son imageur AVHRR couvre une fauchée de 2\u202f900\u00a0km, à 1,1\u00a0km par pixel.',
@@ -79,6 +77,12 @@ const sats: typeof en = {
     spot7: 'Jumeau de SPOT 6, exploité par l’Azerbaïdjan sous le nom d’Azersky.',
     kompsat3: 'Imageur sud-coréen aux pixels panchromatiques de 70\u00a0cm.',
     kompsat3a: 'Imageur sud-coréen aux pixels panchromatiques de 55\u00a0cm, avec un canal infrarouge.',
+    kompsat7: 'Imageur sud-coréen aux pixels panchromatiques de 30\u00a0cm.',
+    spaceEyeT: 'Imageur sud-coréen aux pixels panchromatiques de 25\u00a0cm.',
+    satellogic: 'Un imageur NewSat de Satellogic, aux pixels d’environ 1\u00a0m, voire plus fins.',
+    grus: 'Imageur commercial japonais aux pixels d’environ 2,5\u00a0m, voire plus fins.',
+    cartosat: 'Imageur gouvernemental indien aux pixels panchromatiques submétriques.',
+    iride: 'Petit satellite imageur du programme italien d’observation de la Terre IRIDE.',
     jilin1: 'Membre de la constellation commerciale chinoise Jilin-1, aux imageurs de résolution submétrique.',
     superview: 'Imageur commercial chinois aux pixels d’environ 50\u00a0cm, voire plus fins.',
     gaofenWideField:

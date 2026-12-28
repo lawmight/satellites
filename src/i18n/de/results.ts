@@ -181,7 +181,7 @@ const results: typeof en = {
           ' (250–375 m)',
         )
       if (o.radar)
-        out.push(' · ', strong(f.int(o.radar)), f.plural(o.radar, { one: ' Radarbild', other: ' Radarbilder' }), ' (Sentinel-1, 20 m)')
+        out.push(' · ', strong(f.int(o.radar)), f.plural(o.radar, { one: ' Radarbild', other: ' Radarbilder' }), ' (20 m)')
       if (o.geo)
         out.push(
           ' · ',
@@ -276,9 +276,8 @@ const results: typeof en = {
       `${dayMonth(from.ms, 'UTC')} ${from.time} → ${dayMonth(to.ms, 'UTC')} ${to.time} UTC`,
     ],
     percent: (pct: number) => `${f.int(pct)} %`,
-    slow: 'Planetary Computer und die NASA berechnen Bilder auf Anfrage; dieser Schritt kann einige Sekunden dauern.',
-    verySlow:
-      'Die Bildarchive antworten langsam. Bleibt die Antwort aus, zeigen wir die Überflüge trotzdem aus der Bahngeometrie und sagen das dazu.',
+    slow: 'Lädt noch. Das All ist ziemlich weit weg.',
+    verySlow: 'Die Satellitenfotos lassen sich ganz schön Zeit.',
     // A colon frame for the place; a nameless satellite in the genitive.
     sharedAlt: (sat: string | undefined, place: string) =>
       `${sat !== undefined ? `Bild von ${sat}` : 'Bild eines Satelliten'}: ${place}, mit dir geteilt.`,
@@ -380,6 +379,7 @@ const results: typeof en = {
     sentinel2: (m: number) => `Sentinel-2 L2A · ${size(m)} m`,
     landsat: (m: number) => `Landsat C2 L2 · ${size(m)} m`,
     sentinel1: (m: number) => `Sentinel-1-Radar · ${size(m)} m`,
+    nisar: (m: number) => `NISAR-Radar · ${size(m)} m`,
     other: (m: number) => `${size(m)} m`,
   },
   pixel: { m: (m: number) => `${size(m)} m`, km: (km: number) => `${size(km)} km` },
@@ -388,6 +388,9 @@ const results: typeof en = {
   timelapse: {
     title: 'Zeitraffer',
     sub: 'Dieser Ort, Jahr für Jahr',
+    noEarly: 'Kein klares frühes Bild von hier',
+    finding: 'Ältestes klares Bild wird gesucht',
+    noAnswer: 'Das Archiv hat nicht geantwortet',
   },
   colophon: {
     ask: 'Hilf mit, dass Watched kostenlos bleibt :)',

@@ -191,7 +191,7 @@ const results: typeof en = {
         other: 'mosaici meteo giornalieri',
       })
       if (o.mosaics) out.push(' · ', strong(f.int(o.mosaics)), ` ${mosaics} (250–375 m)`)
-      if (o.radar) out.push(' · ', strong(f.int(o.radar)), ` ${images(o.radar, ' radar')} (Sentinel-1, 20 m)`)
+      if (o.radar) out.push(' · ', strong(f.int(o.radar)), ` ${images(o.radar, ' radar')} (20 m)`)
       const geo = ` ${images(o.geo, ' a disco intero')} dei satelliti meteo geostazionari (2–5 km; di ognuno mostriamo la più recente)`
       if (o.geo) out.push(' · ', strong(f.int(o.geo)), geo)
       out.push(`. ${checkedIt(o.passes, o.satellites)}`)
@@ -279,9 +279,8 @@ const results: typeof en = {
       `${dayMonth(from.ms, 'UTC')} ${from.time} → ${dayMonth(to.ms, 'UTC')} ${to.time} UTC`,
     ],
     percent: (pct: number) => `${f.int(pct)}%`,
-    slow: 'Planetary Computer e la NASA creano le immagini su richiesta: questa fase può durare qualche secondo.',
-    verySlow:
-      'Gli archivi delle immagini tardano a rispondere. Se non rispondono, mostreremo comunque i passaggi calcolati dalla geometria orbitale, e lo diremo.',
+    slow: 'Ancora in caricamento. Lo spazio è piuttosto lontano.',
+    verySlow: 'Le foto dei satelliti se la prendono comoda.',
     sharedAlt: (sat: string | undefined, place: string) => `Immagine di ${sat ?? 'un satellite'}, condivisa con te: ${place}.`,
     sharedCaption: (sat: string | undefined, place: string, when?: PlaceWhen): Rich => [
       strong('Condiviso con te'),
@@ -377,6 +376,7 @@ const results: typeof en = {
     sentinel2: (m: number) => `Sentinel-2 L2A · ${m} m`,
     landsat: (m: number) => `Landsat C2 L2 · ${m} m`,
     sentinel1: (m: number) => `Radar Sentinel-1 · ${m} m`,
+    nisar: (m: number) => `Radar NISAR · ${m} m`,
     other: (m: number) => `${m} m`,
   },
   pixel: { m: (m: number) => `${m} m`, km: (km: number) => `${km} km` },
@@ -385,6 +385,9 @@ const results: typeof en = {
   timelapse: {
     title: 'Time-lapse',
     sub: 'Questo luogo, anno dopo anno',
+    noEarly: 'Nessuna foto limpida del passato qui',
+    finding: 'Ricerca della foto limpida più vecchia',
+    noAnswer: 'L’archivio non ha risposto',
   },
   colophon: {
     ask: 'Aiuta Watched a restare gratuito :)',

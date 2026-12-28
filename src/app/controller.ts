@@ -20,34 +20,40 @@
  *    what shrinks. Not from the first moment of boot: the search is about 1 MB of answers and pictures, and on a
  *    slow connection that competed with the globe's code for the line. Measured at 1.6 Mbit/s (2026-11-27): first
  *    light 7.3 s → 10.2 s, and the results no sooner, because there the orbit catalog's download is what they wait for.
+ *  - A typed search starts while the suggestions are still up (suggestSearch, src/app/likelySearch.ts): the scene list and
+ *    the likely lead photo of the place Enter would choose. runReport takes them over if that place is searched.
  *  - Share links get at least 2.5 s after first light (a slow globe chunk must not eat their budget), and a
  *    share that answers later still opens if the landing is untouched (R2K1). Deep and share links wait up to
- *    1.2 s after first light for the sharp day map, so their flight is planned once, at the sharp range (R2K2).
+ *    1.5 s after first light for the sharp day map, so their flight is planned once, at the sharp range (R2K2).
  *  - Results land in rhythm with the camera: no sooner than 1.8 s after the search, and ~1 s before the
  *    camera arrives, so the headline has settled just before the reticle locks.
  *  - R-M1, one coherent arrival: the first paint waits up to 1.5 s more for the settled report (the final one,
  *    with its clear cover when the week needs one; up to 1 s more while that cover is still being checked), and
- *    up to 1.2 s for its hero to be decoded, so the hero is chosen once and never mounts on an empty frame. The engine finds the clear cover while the passes are
- *    computed and says so (onCover), and its photo starts downloading then. After the first paint the hero is
+ *    up to 2.2 s for its hero to be decoded, so the hero is chosen once and never mounts on an empty frame. The
+ *    engine finds the clear cover while the passes are computed: the photo of its likeliest candidate starts
+ *    downloading before that one's cloud check (onCoverLikely), the cover's own once it is known (onCover). After the first paint the hero is
  *    never swapped without a user action (results pins the first-painted photo).
- *  - The submit and handoff frames carry only what they must (R2K3): the address bar and the lookup count
- *    are written in idle time, and the results model is built in idle time before the report lands.
+ *  - The submit and handoff frames carry only what they must (R2K3): the address bar is written in idle time,
+ *    and the results model is built in idle time before the report lands.
  */
 import { timelapseParam, useTimelapseUi } from '@/state/timelapse'
 import { useApp } from '@/state/store'
 import type { Capture, Place, ProgressEvent, Report } from '@/types'
-import type { EngineReport } from '@/engine/report'
+import type { EngineReport, ReportOptions } from '@/engine/report'
 import { isCatalogLoadError, loadCatalog, loadCatalogNames } from '@/engine/catalog'
 import enApp from '@/i18n/en/app'
 import enPlaces from '@/i18n/en/places'
 import { msgs, waitBeforeSwitch } from '@/i18n/runtime'
 import { ensureTz, needsLinkCountry, prefetchExonyms, resolveLinkCountry, waitForLinkCountry } from '@/imagery'
 import { placeNamesReady } from './namesReady'
-import { getShare, recordLookup, type Share } from '@/lib/backend'
+import { getShare, type Share } from '@/lib/backend'
+import { frugal } from '@/lib/frugal'
+import { isStacked } from '@/lib/layout'
 import { addressOf, bootPlace, homePath, pagePlace } from '@/lib/placePage'
 import { installHeadSync } from './head'
 import { engineRun, type EngineRun } from './engineRun'
 import { createLateShareGate } from './lateShare'
+import { likelySearch } from './likelySearch'
 import { linkPlaceIn, passLinkOpts, sharedGeoItem, pickPreselect, readUrlTarget, type RunOpts } from './links'
 import { CATALOG_FAULT, COMPUTE_FAULT, PROGRESS_CATALOG, PROGRESS_DONE } from './messageRefs'
 import { isSettled, raceTimeout, settleWaitMs, sleep } from './timing'
@@ -77,8 +83,11 @@ const SHARE_CAP_MS = 4000
 const SHARE_MIN_AFTER_LIGHT_MS = 2500
 /** A share that answers after the landing appeared still opens, if the landing is untouched, until this long after boot. */
 const LATE_SHARE_MS = 15_000
-/** Deep and share links wait at most this long (from first light) for the sharp day map before flying (R2K2). */
-const SHARP_MAP_WAIT_MS = 1200
+/**
+ * Deep and share links wait at most this long (from first light) for the sharp day map before flying (R2K2). 1200 until
+ * first light came sooner (2026-12-27) and the map, landing when it always had, began to miss it.
+ */
+const SHARP_MAP_WAIT_MS = 1500
 /**
  * The loading screen (index.html's wordmark) stays at least until this long after navigation start, so a fast,
  * cached boot reads as the logo settling into place, not a flash. Measured from performance.timeOrigin.
@@ -123,8 +132,12 @@ const SETTLE_GRACE_MS = 600
  * is the photo the owner wants first, and after the first paint the hero never changes (results pins it).
  */
 const COVER_GRACE_MS = 1000
-/** The hero image gets at most this much extra time to decode. */
-const HERO_RACE_MS = 1200
+/**
+ * The hero image gets at most this much extra time to arrive and decode. 1.2 s until 2026-12-27: the archive had come to
+ * take 2 to 3 s to draw a photo, two searches in three gave up on it and opened on an empty frame, and most of those
+ * misses were under 1 s. Only a late photo costs the wait: a failed one ends it at once.
+ */
+const HERO_RACE_MS = 2200
 /** Background report patches are applied at most once per this window (trailing). */
 const UPDATE_BATCH_MS = 400
 /** A clear cover that arrives after the results gets this long to decode before it is shown anyway. */
@@ -426,13 +439,32 @@ function retryCatalog(): Promise<void> {
 }
 
 /**
+ * The results' then-and-now pair (ui/results/TimelapseEntry.tsx) is three waits on the archive in a row, 5 to 7 s:
+ * begun during the search, it is there soon after the results. Not at its very start: the archive answers a page's
+ * requests a few at a time, so the search's own scenes come first (onArchive). A laptop shows the pair at
+ * once, so its photos are fetched too; a phone shows it after a swipe, so only the scene lists are (small), and the
+ * photos wait for the row to come into view. Never awaited, and nothing of it where data is to be saved.
+ */
+async function warmPair(place: Place, signal: AbortSignal) {
+  if (frugal()) return
+  try {
+    const { pairAhead } = await import('@/imagery/longLapse')
+    if (!signal.aborted) await pairAhead(place, { signal, pictures: !isStacked(window.innerWidth, window.innerHeight) })
+  } catch {
+    // The row asks for itself.
+  }
+}
+
+/**
  * Start the engine on `place` (a run nobody need be listening to yet: src/app/engineRun.ts). `now` is the window's
  * end, fixed here so the readout's window and the report's are one. `after`: what to wait for first (a search from
  * the landing starts in the task after the next frame, R2K3 below). The lead photo is the engine's own business
- * with the photo cache, whoever is listening: its crop goes out the moment its scene is known.
+ * with the photo cache, whoever is listening: its crop goes out the moment its scene is known. `archive`: the scene
+ * search, when it was begun with the suggestions (`likely` below).
  */
-function startEngine(place: Place, opts: RunOpts, ctrl: AbortController, now: number, after?: () => Promise<void>): EngineRun<EngineReport> {
+function startEngine(place: Place, opts: RunOpts, ctrl: AbortController, now: number, after?: () => Promise<void>, archive?: ReportOptions['archive']): EngineRun<EngineReport> {
   mark('engine-run')
+  let pairBegun = false
   const stopped = () => {
     if (ctrl.signal.aborted) throw new DOMException('Aborted', 'AbortError')
   }
@@ -444,14 +476,22 @@ function startEngine(place: Place, opts: RunOpts, ctrl: AbortController, now: nu
     return computeReport(place, {
       now,
       geoItem: opts.geoItem,
+      archive,
       signal: ctrl.signal,
       onProgress: cb.onProgress,
       // The archive answers ~2 s before the partial report: start the likely hero's crop now (Planetary
       // Computer renders it on demand, 1–2.5 s cold), so it is decoded by the time results land. Sentinel-2's scenes
       // come first, alone, the moment that archive answers: a clear one leads whatever Landsat has, so its crop
       // starts then (the second call, with every scene, finds the same URL in flight: one request).
-      onArchive: (caps) => {
-        if (!ctrl.signal.aborted) void warmLikelyHero(caps, opts)
+      onArchive: (caps, all) => {
+        if (ctrl.signal.aborted) return
+        void warmLikelyHero(caps, opts, all)
+        if (!pairBegun) void warmPair(place, ctrl.signal)
+        pairBegun = true
+      },
+      // …and before that look's cloud check: its newest candidate is nearly always the one (a check is 0.5 to 1.5 s).
+      onCoverLikely: (c) => {
+        if (!ctrl.signal.aborted && !leadsWithPass(opts) && !frugal()) void warmPhoto(c)
       },
       // R-M1: the week has no clear photo and the last clear look is found (usually before the first report):
       // its photo will lead the panel, so it downloads now, while the camera flies.
@@ -501,7 +541,29 @@ function dropAhead() {
   ahead = null
 }
 
+/**
+ * The place the suggestion list would search now (undefined: none). Its scene list and lead photo are asked for ahead of
+ * the press (src/app/likelySearch.ts says why, and what keeps it small); never where data is to be saved.
+ */
+const likely = likelySearch<Place, NonNullable<ReportOptions['archive']>>((place, now, signal) => {
+  void loadHeroTools().catch(() => undefined)
+  const archive = loadEngine().then(({ beginArchive }) => {
+    signal.throwIfAborted()
+    // One photo, the likeliest: the runner-up's waits for the search itself (startEngine's onArchive).
+    return beginArchive(place, now, { signal, onLead: (caps) => void warmLikelyHero(caps, {}, false) })
+  })
+  // Nobody may ever ask for it.
+  archive.catch(() => undefined)
+  return archive
+}, () => !frugal())
+export const suggestSearch = (place: Place | undefined) => likely.suggest(place)
+
 export async function runReport(place: Place, opts: RunOpts = {}) {
+  // Taken in the press's own task: the list closes right after it. A link's window or pass is not what was begun.
+  const plain = opts.now === undefined && !opts.geoItem && !leadsWithPass(opts)
+  const guess = likely.take(place)
+  const guessed = plain ? guess : undefined
+  if (!plain) guess?.ctrl.abort()
   // The place's name is on screen from the first frame of the search: in the visitor's language, never before it
   // (src/imagery/exonyms.ts). Its table is in by now (the search, the pin and the link wait for it), unless a language's
   // table is still on its way: then the search waits for it, rather than show a name that changes. A link's place is
@@ -515,8 +577,9 @@ export async function runReport(place: Place, opts: RunOpts = {}) {
   void loadHeroTools().catch(() => undefined)
   // This very search, begun under the loading screen (a link): taken over as it stands. Any other is stopped.
   const begun = takeAhead(place, opts)
+  if (begun) guessed?.ctrl.abort()
   inflight?.abort()
-  const ctrl = begun?.ctrl ?? new AbortController()
+  const ctrl = begun?.ctrl ?? guessed?.ctrl ?? new AbortController()
   inflight = ctrl
   lastRun = { place, opts }
   const s = useApp.getState()
@@ -525,7 +588,7 @@ export async function runReport(place: Place, opts: RunOpts = {}) {
   s.selectPass(undefined)
   s.setReport(undefined)
   s.setPlace(place)
-  const end = begun?.now ?? opts.now ?? Date.now()
+  const end = begun?.now ?? opts.now ?? guessed?.now ?? Date.now()
   s.setPendingWindow([end - 7 * DAY, end])
   // What a search begun ahead has said so far, with its times: the readout shows how long each step really took.
   const said = begun?.run.history() ?? []
@@ -536,14 +599,13 @@ export async function runReport(place: Place, opts: RunOpts = {}) {
   s.setPhase('computing')
   s.setTimeMode('live')
   s.setCamera({ kind: 'place', lat: place.lat, lon: place.lon })
-  // R2K3: the address bar and the lookup count are not in the submit task (history.replaceState and a fetch
-  // cost the keydown task several ms on a phone): they go out in a task of their own right after it (~1 ms;
-  // queued now, so no frame or panel mount can hold them back). The URL write is skipped if a newer search
-  // started or anything wrote the address bar since (a pass selection writing ?p=).
+  // R2K3: the address bar is not written in the submit task (history.replaceState cost the keydown task several ms
+  // on a phone): it goes out in a task of its own right after it (~1 ms; queued now, so no frame or panel mount can
+  // hold it back). The write is skipped if a newer search started or anything wrote the address bar since (a pass
+  // selection writing ?p=). The search itself is counted by its analytics event; nothing else is sent (0035).
   const urlWritesBefore = urlWrites
   setTimeout(() => {
     if (inflight === ctrl && urlWrites === urlWritesBefore) writeUrl(place)
-    if (place.source !== 'url') void recordLookup(place).catch(() => undefined)
   }, 0)
 
   const started = performance.now()
@@ -601,9 +663,10 @@ export async function runReport(place: Place, opts: RunOpts = {}) {
     const best = current()
     mark(settled(best) ? 'report-settled' : 'report-unsettled')
     if (best !== r) heroP = preloadHero(best, opts) // usually the same URL, or the cover's (warmed by onCover)
-    // (4) The hero image, decoded, or at most 1.2 s more.
+    // (4) The hero image, decoded, or at most HERO_RACE_MS more.
     await raceTimeout(heroP, HERO_RACE_MS)
     mark('hero-ready')
+    markLeadPhoto()
     if (inflight !== ctrl) return
     // A report that came in meanwhile lands with the first paint if its photo #1 is the same one or is decoded
     // too (a cover that arrived during the decode is never painted undecoded); otherwise it follows through the
@@ -683,7 +746,7 @@ export async function runReport(place: Place, opts: RunOpts = {}) {
     // queued from the frame's first rAF callback, ahead of the panel's mount (Main sets panelReady from a later
     // one), so the archive requests never wait on the panel. A search begun ahead (a link's) is long past that
     // start: it is listened to from here, and hands over the partial report it has, if the final one is not in yet.
-    const run = begun?.run ?? startEngine(place, opts, ctrl, end, afterNextFrame)
+    const run = begun?.run ?? startEngine(place, opts, ctrl, end, afterNextFrame, guessed?.archive)
     run.attach({
       onProgress: progress.write,
       onPartial: (r) => {
@@ -831,8 +894,8 @@ function prewarmModel(r: Report): Promise<void> {
  * gallery's first frame shows the photo with no "acquiring" state and no fade, from the one request (owner A2).
  */
 const loadHeroTools = () =>
-  Promise.all([import('@/ui/results/bestLook'), import('@/ui/results/lib/captures'), import('@/ui/results/lib/photos'), import('@/ui/results/images')]).then(
-    ([best, caps, photos, images]) => ({ ...best, ...caps, ...photos, ...images }),
+  Promise.all([import('@/ui/results/bestLook'), import('@/ui/results/lib/captures'), import('@/ui/results/lib/photos'), import('@/ui/results/lib/likelyLeads'), import('@/ui/results/images')]).then(
+    ([best, caps, photos, likely, images]) => ({ ...best, ...caps, ...photos, ...likely, ...images }),
   )
 
 /** A share or a pass deep link leads with that pass's own photo, not the cover. */
@@ -848,38 +911,31 @@ async function warmPhoto(capture: Capture): Promise<void> {
   }
 }
 
-/** Scene cloud at or above this reads as clouded over (the results' isClouded threshold). */
-const CLOUDED_PCT = 70
-
 /**
  * Before any pass is matched: download the photo most likely to lead the panel. The shared pass's own scene
- * for a share link; otherwise the gallery's cover rule (owner B1 + D1) without the spot check: the most
- * zoomed-in scene that isn't clouded over (smallest gsdM), the clearer scene cloud (under 20 % is likely
- * clear at the spot), then the newest. With only clouded scenes nothing: the clear cover will lead (R-M1).
- * A wrong guess costs one crop download; the right one is a cache hit for preloadHero and the hero (same
- * URL). Never rejects.
+ * for a share link; otherwise the gallery's cover rule (owner B1 + D1) without the spot check (likelyLeads.ts).
+ * With only clouded scenes nothing: the clear cover will lead (R-M1). Once every scene is in (`all`), the runner-up's
+ * photo goes out too where the first guess may turn out to be cloud at the place; not where data is to be saved.
+ * A wrong guess costs one crop download, of a photo the gallery shows anyway; the right one is a cache hit for
+ * preloadHero and the hero (same URL). Never rejects.
  */
-async function warmLikelyHero(caps: Capture[], opts: RunOpts): Promise<void> {
+async function warmLikelyHero(caps: Capture[], opts: RunOpts, all: boolean): Promise<void> {
   try {
-    const { cardUrl, isDetailed, loadPhoto } = await loadHeroTools()
+    const { cardUrl, isDetailed, likelyLeads, loadPhoto } = await loadHeroTools()
     const detailed = caps.filter(isDetailed)
     // A preselected pass (share, or a ?p=<norad>-<minute> deep link): its own scene, the one nearest in time.
     const fromId = opts.selectPassId ? /^(\d+)-(\d+)$/.exec(opts.selectPassId) : null
     const norad = opts.selectNorad ?? (fromId ? Number(fromId[1]) : undefined)
-    const cloud = (c: Capture) => c.cloudCoverPct ?? 50
-    let pick: Capture | undefined
+    let picks: Capture[]
     if (norad !== undefined) {
       const near = opts.selectNear ?? (fromId ? Number(fromId[2]) * 60_000 : Date.now())
-      pick = detailed.filter((c) => c.norad === norad).sort((a, b) => Math.abs(a.datetime - near) - Math.abs(b.datetime - near))[0]
+      picks = detailed.filter((c) => c.norad === norad).sort((a, b) => Math.abs(a.datetime - near) - Math.abs(b.datetime - near)).slice(0, 1)
     } else {
-      const clear = detailed.filter((c) => cloud(c) < CLOUDED_PCT)
-      const tier = (c: Capture) => (cloud(c) < 20 ? 0 : cloud(c) < 45 ? 1 : 2)
       // Every scene is clouded over: the engine is already looking for the last clear look, which will lead
-      // (onCover downloads it). The least cloudy scene is only the fallback; the first report preloads it.
-      if (!clear.length) return
-      pick = [...clear].sort((a, b) => a.gsdM - b.gsdM || tier(a) - tier(b) || b.datetime - a.datetime)[0]
+      // (onCoverLikely downloads it). The least cloudy scene is only the fallback; the first report preloads it.
+      picks = likelyLeads(detailed, all && !frugal() ? 2 : 1)
     }
-    if (pick) await loadPhoto(cardUrl(pick)).catch(() => undefined)
+    await Promise.all(picks.map((c) => loadPhoto(cardUrl(c)).catch(() => undefined)))
   } catch (err) {
     console.error(err)
   }
@@ -926,13 +982,32 @@ async function preloadCover(r: Report): Promise<unknown> {
 
 /** Download and decode the photo that leads the panel (see heroUrl). Never rejects. */
 async function preloadHero(r: Report, opts: RunOpts): Promise<unknown> {
+  leadTimes = undefined
   try {
     const url = await heroUrl(r, opts)
-    const { loadPhoto } = await loadHeroTools()
-    return url ? await loadPhoto(url).catch(() => undefined) : undefined
+    const { loadPhoto, photoTimes } = await loadHeroTools()
+    if (!url) return undefined
+    const photo = loadPhoto(url).catch(() => undefined)
+    leadTimes = () => photoTimes(url)
+    return await photo
   } catch (err) {
     console.error(err)
     return undefined
+  }
+}
+
+/** The lead photo's times (ui/results/images.ts), once it is known which photo leads. */
+let leadTimes: (() => { asked: number; done?: number } | undefined) | undefined
+
+/** User Timing marks for the lead photo, set at its own times: how long the archive took over it (telemetry.ts e_photo). */
+function markLeadPhoto() {
+  const t = leadTimes?.()
+  if (!t) return
+  try {
+    performance.mark('overflight:photo-asked', { startTime: t.asked })
+    if (t.done !== undefined) performance.mark('overflight:photo-done', { startTime: t.done })
+  } catch {
+    /* no User Timing with a start time */
   }
 }
 

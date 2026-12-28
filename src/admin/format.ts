@@ -3,6 +3,7 @@
  * A daily bucket starts at Eastern midnight (from 0016) or UTC midnight (before): Eastern midnight is 04:00 or 05:00 UTC
  * the same date, so either way the bucket's UTC date is the day it counts, and it is labelled by that.
  */
+import type { Health } from './api'
 import { LOCALE_INFO, isLocale, localeForTag } from '../../api/_lib/i18n/locales'
 
 const INT = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 })
@@ -120,8 +121,10 @@ export const ACTION_NAMES: Record<string, string> = {
 export const TIMELAPSE_FROM_NAMES: Record<string, string> = { results: 'Row under the photos', viewer: 'Photo viewer', link: 'A shared link' }
 export const TIMELAPSE_ACTION_NAMES: Record<string, string> = { video: 'Video saved', link: 'Link shared' }
 
-/** Which Buy Me a Coffee link was pressed (0029's support_click.from; src/ui/results/Colophon.tsx). */
+/** Which Buy Me a Coffee link was pressed (0029's support_click.from, 0030 and 0034 add places; src/ui/results/Colophon.tsx). */
 export const SUPPORT_FROM_NAMES: Record<string, string> = {
+  welcome: 'Welcome back banner (on open)',
+  bar_early: 'Bar under the photos (1st–2nd search)',
   bar: 'Bar on results (3rd search on)',
   share: 'Share sheet',
   results: 'End of the results',
@@ -144,6 +147,7 @@ export const LEG_NAMES: readonly [key: string, name: string][] = [
   ['e_catalog', 'ENGINE · ORBIT CATALOG ARRIVES'],
   ['e_passes', 'ENGINE · PASS SEARCH'],
   ['e_archive', 'ENGINE · ARCHIVE ANSWERS'],
+  ['e_photo', 'LEAD PHOTO · ASKED FOR TO READY'],
   ['ahead', 'LINKS · SEARCH BEGUN BEFORE THE SCREEN'],
 ]
 
@@ -236,4 +240,85 @@ export function fmtUpdated(cachedAt: number, now = Date.now()): string {
 /** The hourly maintenance cron job hasn't run for over 2 hours (or never has). */
 export function maintBehind(s: { maintLastAt: number | null; generatedAt: number }): boolean {
   return s.maintLastAt == null || s.generatedAt - s.maintLastAt > 2 * 3600e3
+}
+
+/** The Free plan's database size (Supabase, from 2026-12-12): the health line's measure. */
+export const DB_PLAN_BYTES = 500 * 1024 * 1024
+/** Past this share of the plan, the health line warns at the top of the page. */
+export const DB_WARN_SHARE = 0.8
+/** The raw tables' upkeep runs at :17 and :47 (0037): an hour and a half without a run means its cron job stopped. */
+export const UPKEEP_LATE_MS = 90 * 60e3
+/** The backup runs nightly at 07:37 UTC (worker/backup.ts): a day and a half without one means a night was missed. */
+export const BACKUP_LATE_MS = 36 * 3600e3
+/** The event buffer calls the database every 10 s while tabs send events (worker/eventQueue.ts), and keeps a batch an
+ *  hour at most: a quarter of that without a call means it cannot reach the database, or has been switched off. */
+export const BUFFER_LATE_MS = 15 * 60e3
+
+const MIB = 1024 * 1024
+/** "142 MB": sizes as Supabase's usage page gives them, in units of 1024² bytes. */
+export const fmtMB = (bytes: number): string => `${INT.format(Math.round(bytes / MIB))} MB`
+
+/**
+ * The health line (admin_health, 0038): what the page shows at its foot, and the warnings for its top. Each part says
+ * exactly what the database recorded; a part it has not recorded yet is left out. Sizes and the hours kept are as of
+ * the last upkeep run, which measured them; ages are from `now`, so they keep up while the page stays open. Whether
+ * something is late is judged at `h.at`, when the database was asked: numbers read 20 minutes ago say nothing about
+ * the last 20 minutes, and judged against the page's clock they warned of a stopped buffer on any tab left open
+ * (2026-12-20). The page asks again every 30 s, so a warning comes within one poll of the real thing.
+ */
+export function healthView(h: Health, now = h.at): { items: string[]; warnings: string[] } {
+  const items: string[] = []
+  const late = (t: number, ms: number) => h.at - t > ms
+  const warnings: string[] = []
+  if (h.dbBytes != null) {
+    items.push(`DATABASE ${fmtMB(h.dbBytes)} OF ${fmtMB(DB_PLAN_BYTES)}`)
+    if (h.dbBytes >= DB_WARN_SHARE * DB_PLAN_BYTES)
+      warnings.push(
+        `THE DATABASE IS AT ${fmtMB(h.dbBytes)} OF THE FREE PLAN'S ${fmtMB(DB_PLAN_BYTES)}. Past it, Supabase can make the database read-only, and events stop being recorded. Raw events keep to their own ${h.rawBudget != null ? fmtMB(h.rawBudget) : 'budget'}: see what else grew in Supabase (Database, Tables, by size).`,
+      )
+  }
+  if (h.rawBytes != null) {
+    const kept = h.rawFrom != null ? ` · ${Math.max(0, Math.floor(((h.partsAt ?? h.at) - h.rawFrom) / 3600e3))} H KEPT` : ''
+    items.push(`RAW EVENTS ${fmtMB(h.rawBytes)}${h.rawBudget != null ? ` OF ${fmtMB(h.rawBudget)}` : ''}${kept}`)
+    items.push(h.cutAt == null ? 'NONE DROPPED EARLY FOR SPACE' : `HOURS DROPPED EARLY FOR SPACE ${fmtAgo(h.cutAt, now)}`)
+  }
+  if (h.partsAt != null) {
+    items.push(`UPKEEP ${fmtAgo(h.partsAt, now)}`)
+    if (late(h.partsAt, UPKEEP_LATE_MS))
+      warnings.push(
+        `RAW-EVENT UPKEEP LAST RAN ${fmtAgo(h.partsAt, now)}. It runs at :17 and :47 and makes the next hours' tables; without it, old hours are not dropped. Check the watched-events-partitions and watched-events-maintain cron jobs.`,
+      )
+  }
+  if (h.partsError)
+    warnings.push(`RAW-EVENT UPKEEP FAILED: ${h.partsError}. Old hours are not dropped until a run succeeds (:17 and :47).`)
+  // The nightly backup (0039): from the night the Worker has a key.
+  if (!h.backupKey) {
+    if (h.backupAt == null) items.push('NIGHTLY BACKUP NOT SET UP')
+  } else if (h.backupAt == null) {
+    items.push('NO BACKUP YET')
+  } else {
+    const read = h.backupFetched != null ? ` (${fmtMB(h.backupFetched)} READ)` : ''
+    items.push(`BACKUP ${fmtAgo(h.backupAt, now)}${h.backupBytes != null ? ` · ${fmtMB(h.backupBytes)}${read}` : ''}`)
+    if (late(h.backupAt, BACKUP_LATE_MS) && !h.backupError)
+      warnings.push(`NO BACKUP FOR ${fmtAgo(h.backupAt, now).replace(' AGO', '')}. It runs nightly at 07:37 UTC from the Worker; check its cron and the BACKUPS bucket.`)
+  }
+  if (h.backupError) warnings.push(`THE LAST NIGHTLY BACKUP FAILED: ${h.backupError}. The nights before it are kept.`)
+  // How events reach the database (0040): through the buffer once the Worker has its key, else straight, as before.
+  if (h.batches != null) {
+    // Floored, so that 100% means every one.
+    const pct = h.relayed != null && h.batches > 0 ? (h.relayed >= h.batches ? 100 : Math.floor((h.relayed / h.batches) * 100)) : null
+    const share = pct != null ? ` · ${pct}% OF THE HOUR'S BATCHES` : ''
+    items.push(h.bufferAt == null ? 'EVENTS SENT STRAIGHT, NO BUFFER' : `EVENT BUFFER ${fmtAgo(h.bufferAt, now)}${share}`)
+    if (h.bufferAt != null && late(h.bufferAt, BUFFER_LATE_MS))
+      warnings.push(
+        `THE EVENT BUFFER LAST REACHED THE DATABASE ${fmtAgo(h.bufferAt, now)}. Events wait there an hour at most, then are dropped and counted as missed. If EVENTS_DIRECT is 1 in the Worker's settings, that is why; otherwise check the Worker's key (scripts/worker-key.sh).`,
+      )
+  }
+  if (h.missedVisits != null && h.missedEvents != null)
+    items.push(
+      h.missedVisits || h.missedEvents
+        ? `MISSED IN 24 H: ${fmtInt(h.missedVisits)} ${h.missedVisits === 1 ? 'VISIT' : 'VISITS'}, ${fmtInt(h.missedEvents)} ${h.missedEvents === 1 ? 'EVENT' : 'EVENTS'}`
+        : 'NONE MISSED IN 24 H',
+    )
+  return { items, warnings }
 }

@@ -47,7 +47,7 @@ All colours are CSS variables in `src/styles/tokens.css`. Never hard-code hex va
 - `commercial-optical`: bone outline square □
 - `radar`: ice outline square with a centre dot
 
-**Radar images** (Sentinel-1) are not photographs and never look like one: a ramp from `--ink-2` through a mid-grey a
+**Radar images** (Sentinel-1, NISAR) are not photographs and never look like one: a ramp from `--ink-2` through a mid-grey a
 quarter of the way to `--ice` to a cool off-white (`src/imagery/radarTone.ts`), each image stretched to its own
 contrast. They never lead the gallery; a radar slide wears an `--ice` "Radar" tag on the summary card. On the globe a
 radar image lights itself on the night side (it needs no sun); photos only ever show by day.
@@ -201,7 +201,8 @@ busy main thread never makes them late.
 
 - Name **Watched**, domain **www.watched.earth** (watched.earth and the old vercel.app host redirect to it).
 - Wordmark: serif "Watched." with the full stop in signal. Never set the name in mono caps as a logo.
-- The serif *you* in the hero and the wordmark's full stop are the two brand uses of signal outside data marks.
+- The serif *you* in the hero and the wordmark's full stop are the two brand uses of signal outside data marks. The
+  one other is the cup on the maker's Buy Me a Coffee asks (owner, 2026-12-05), so the ask stands out; its words stay bone.
 
 ## The pass sequence (signature moment, replaces the flat orange swath)
 

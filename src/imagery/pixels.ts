@@ -32,7 +32,7 @@ import { HttpError } from './net'
 import { panSharpen } from './panSharpen'
 import { panApiPath, parsePanSharpUrl } from './panUrl'
 import { isRadarUrl } from './radar'
-import { toneRadar } from './radarTone'
+import { toneRadarFor } from './radarTone'
 
 export interface Pixels {
   data: Uint8ClampedArray
@@ -270,9 +270,9 @@ const JPEG_QUALITY = 0.92
 /** The curve a capture's photos share at a place, once one has been measured (tests, diagnostics). */
 export const sharedCurve = (key: string): ToneParams | undefined => curves.get(key)
 
-type Canvas2D = { canvas: OffscreenCanvas | HTMLCanvasElement; ctx: OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D }
+export type Canvas2D = { canvas: OffscreenCanvas | HTMLCanvasElement; ctx: OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D }
 
-function canvas2d(w: number, h: number): Canvas2D | null {
+export function canvas2d(w: number, h: number): Canvas2D | null {
   if (typeof OffscreenCanvas !== 'undefined') {
     const canvas = new OffscreenCanvas(w, h)
     const ctx = canvas.getContext('2d', { willReadFrequently: true })
@@ -286,7 +286,7 @@ function canvas2d(w: number, h: number): Canvas2D | null {
   return ctx ? { canvas, ctx } : null
 }
 
-function encode(c: Canvas2D, type: string): Promise<Blob> {
+export function encode(c: Canvas2D, type: string): Promise<Blob> {
   if ('convertToBlob' in c.canvas) return c.canvas.convertToBlob({ type, quality: JPEG_QUALITY })
   const el = c.canvas as HTMLCanvasElement
   return new Promise((resolve, reject) => el.toBlob((b) => (b ? resolve(b) : reject(new Error('encode failed'))), type, JPEG_QUALITY))
@@ -332,7 +332,7 @@ export async function fetchTonedHere(url: string, signal?: AbortSignal, fmt: 'jp
     return { status: res.status, contentType }
   }
   const src = await res.blob()
-  if (!plan) return isRadarUrl(url) ? toneRadarBlob(src, res.status, fmt) : { status: res.status, contentType, blob: src }
+  if (!plan) return isRadarUrl(url) ? toneRadarBlob(url, src, res.status, fmt) : { status: res.status, contentType, blob: src }
   const bmp = await createImageBitmap(src, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' })
   const { width, height } = bmp
   const c = canvas2d(width, height)
@@ -364,8 +364,8 @@ export async function fetchTonedHere(url: string, signal?: AbortSignal, fmt: 'jp
   return { status: res.status, contentType: type, blob: await encode(c, type) }
 }
 
-/** A radar crop's encoded decibels, decoded, toned (radarTone.ts) and encoded again. An image with no data is a 404. */
-async function toneRadarBlob(src: Blob, status: number, fmt: 'jpeg' | 'png'): Promise<CheckedImage> {
+/** A radar crop's encoded values, decoded, toned (radarTone.ts) and encoded again. An image with no data is a 404. */
+async function toneRadarBlob(url: string, src: Blob, status: number, fmt: 'jpeg' | 'png'): Promise<CheckedImage> {
   const bmp = await createImageBitmap(src, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' })
   const { width, height } = bmp
   const c = canvas2d(width, height)
@@ -376,7 +376,7 @@ async function toneRadarBlob(src: Blob, status: number, fmt: 'jpeg' | 'png'): Pr
   c.ctx.drawImage(bmp, 0, 0)
   bmp.close()
   const img = c.ctx.getImageData(0, 0, width, height)
-  if (!toneRadar(img.data, width, height)) return { status: 404, contentType: '' }
+  if (!toneRadarFor(url, img.data, width, height)) return { status: 404, contentType: '' }
   c.ctx.putImageData(img, 0, 0)
   const type = fmt === 'png' ? 'image/png' : 'image/jpeg'
   return { status, contentType: type, blob: await encode(c, type) }

@@ -128,7 +128,7 @@ const results: typeof en = {
     counted: (o: { detailed: number; mosaics: number; radar: number; geo: number; passes: number; satellites: number }): Rich => {
       const out: Part[] = ['상세 이미지 ', strong(f.int(o.detailed)), '장(Sentinel-2, Landsat, 10~30 m)']
       if (o.mosaics) out.push(' · 일일 기상 합성 이미지 ', strong(f.int(o.mosaics)), '장(250~375 m)')
-      if (o.radar) out.push(' · 레이더 이미지 ', strong(f.int(o.radar)), '장(Sentinel-1, 20 m)')
+      if (o.radar) out.push(' · 레이더 이미지 ', strong(f.int(o.radar)), '장(20 m)')
       if (o.geo) out.push(' · 정지궤도 기상위성의 지구 전면 이미지 ', strong(f.int(o.geo)), '장(2~5 km, 위성마다 가장 최신 이미지를 보여 준다)')
       out.push(`. ${checkedKo(o.passes, o.satellites)}`)
       return out
@@ -218,9 +218,8 @@ const results: typeof en = {
       `${dayMonth(from.ms, 'UTC')} ${from.time} → ${dayMonth(to.ms, 'UTC')} ${to.time} UTC`,
     ],
     percent: (pct: number) => `${f.int(pct)}%`,
-    slow: 'Planetary Computer와 NASA는 요청이 올 때마다 이미지를 렌더링한다. 이 단계는 몇 초 걸릴 수 있다.',
-    /** "we'll say so" without 우리: the report says so */
-    verySlow: '이미지 아카이브의 응답이 느리다. 끝내 응답하지 않으면 통과는 궤도 계산만으로 보여 주고, 그렇다고 밝힌다.',
+    slow: '아직 불러오는 중이다. 우주는 꽤 멀다.',
+    verySlow: '위성 사진이 한껏 여유를 부리고 있다.',
     /**
      * "Sentinel-2C 위성이 찍은 Waterloo 일대 이미지. 공유받은 이미지다." (no name: 이름 미상 위성이 찍은 …). The same
      * frame as the gallery's photoAlt ("[SAT] image of [PLACE]" in both Englishes, "who took it"), so a picture is
@@ -321,6 +320,7 @@ const results: typeof en = {
     sentinel2: (m: number) => `Sentinel-2 L2A · ${m} m`,
     landsat: (m: number) => `Landsat C2 L2 · ${m} m`,
     sentinel1: (m: number) => `Sentinel-1 레이더 · ${m} m`,
+    nisar: (m: number) => `NISAR 레이더 · ${m} m`,
     other: (m: number) => `${m} m`,
   },
   pixel: { m: (m: number) => `${m} m`, km: (km: number) => `${km} km` },
@@ -329,6 +329,9 @@ const results: typeof en = {
   timelapse: {
     title: '타임랩스',
     sub: '해마다 본 이곳',
+    noEarly: '이곳의 맑은 옛 사진 없음',
+    finding: '가장 오래된 맑은 사진 찾는 중',
+    noAnswer: '아카이브가 응답하지 않았다',
   },
   colophon: {
     ask: 'Watched가 계속 무료일 수 있게 도와주세요 :)',

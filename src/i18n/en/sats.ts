@@ -33,15 +33,11 @@ export default ns('sats', {
 
     /** NOAA-20 and NOAA-21: "Its" is the satellite named above; VIIRS is the instrument */
     noaaViirs: 'Its VIIRS imager sweeps a 3,040 km swath, covering the whole planet twice a day.',
-    /** Suomi NPP */
-    suomiNpp: 'The first VIIRS imager in orbit, sweeping a 3,040 km swath since 2011.',
-    /** Terra: "has watched": the product's word for photographing (see the results' verdicts) */
-    terra: 'Its MODIS imager has watched the whole planet, 2,330 km at a time, since 1999.',
-    /** Aqua: as `terra`, a different year */
+    /** Aqua: "has watched": the product's word for photographing (see the results' verdicts) */
     aqua: 'Its MODIS imager has watched the whole planet, 2,330 km at a time, since 2002.',
     /** MetOp-B and MetOp-C: "at 1.1 km": its pixels are 1.1 km across */
     metop: 'European polar weather satellite; its AVHRR imager covers a 2,900 km swath at 1.1 km.',
-    /** Sentinel-3A and Sentinel-3B: "images" is a verb here: photographs */
+    /** Sentinel-3A, 3B and 3C: "images" is a verb here: photographs */
     sentinel3: 'Its OLCI instrument images land and ocean colour in 21 bands across a 1,270 km swath.',
     /** Fengyun-3D, 3F and 3H */
     fengyun3: 'Chinese polar weather satellite; its MERSI imager covers a 2,900 km swath.',
@@ -124,6 +120,18 @@ export default ns('sats', {
     kompsat3: 'Korean imager with 70 cm panchromatic pixels.',
     /** KOMPSAT-3A */
     kompsat3a: 'Korean imager with 55 cm panchromatic pixels and an infrared channel.',
+    /** KOMPSAT-7 */
+    kompsat7: 'Korean imager with 30 cm panchromatic pixels.',
+    /** SpaceEye-T */
+    spaceEyeT: 'Korean imager with 25 cm panchromatic pixels.',
+    /** NewSat (each satellite, "NuSat-42"): Satellogic is a company, NewSat its satellites */
+    satellogic: 'A Satellogic NewSat imager with roughly 1 m pixels or better.',
+    /** GRUS (each satellite; Axelspace): 2.5 m on GRUS-1, 2.2 m on GRUS-3 */
+    grus: 'Japanese commercial imager with pixels of about 2.5 m or finer.',
+    /** Cartosat-2C to 2F and Cartosat-3 */
+    cartosat: 'Indian government imager with sub-metre panchromatic pixels.',
+    /** IRIDE (each satellite; Eaglet II and HEO): IRIDE is the programme's name */
+    iride: 'Small imaging satellite of Italy’s IRIDE Earth-observation programme.',
     /** Jilin-1 (each satellite): Jilin-1 is the constellation's name */
     jilin1: 'Part of China’s Jilin-1 commercial constellation, with sub-metre imagers.',
     /** SuperView-1, SuperView Neo-1 and Neo-3 */
@@ -174,7 +182,7 @@ export default ns('sats', {
     alos4: 'Japanese L-band radar satellite, successor to ALOS-2.',
     /** NISAR */
     nisar: 'Dual-band radar that maps a 242 km swath to measure how the ground moves.',
-    /** SuperView Neo-2 */
+    /** SuperView Neo-2, and PIESAT-1 and 2 (Hongtu) */
     superviewNeo2: 'Chinese commercial X-band radar satellite.',
     /** Gaofen-3 */
     gaofen3: 'Chinese government C-band radar satellite.',

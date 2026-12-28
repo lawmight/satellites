@@ -515,14 +515,14 @@ Source of truth: `src/i18n/<tr>/verdicts.ts` (read through `VERDICT_META`); the 
 | `checkingArchives` / `computingPasses` / `sheetLabel` | *Arşivler kontrol ediliyor* / *Geçişler hesaplanıyor* / *[PLACE] üzerindeki uydular* |
 | `shareWeekLabel` | *[PLACE] için bu haftayı paylaş* / *… o haftayı paylaş* |
 | `verdictGroup` | *Etikete göre geçişler. Her biri kendi listesine atlar.* |
-| `notes.counted` | `[strong('12'), ' ayrıntılı görüntü (Sentinel-2, Landsat, 10–30 m)', ' · ', strong('4'), ' günlük meteoroloji mozaiği (250–375 m)', ' · ', strong('3'), ' radar görüntüsü (Sentinel-1, 20 m)', ' · ', strong('4'), ' tam disk görüntüsü (yerdurağan meteoroloji uyduları, 2–5 km; her birinin en yenisi gösteriliyor)', '. ', checked]` (the noun right after each count, the source in the parentheses) |
+| `notes.counted` | `[strong('12'), ' ayrıntılı görüntü (Sentinel-2, Landsat, 10–30 m)', ' · ', strong('4'), ' günlük meteoroloji mozaiği (250–375 m)', ' · ', strong('3'), ' radar görüntüsü (20 m)', ' · ', strong('4'), ' tam disk görüntüsü (yerdurağan meteoroloji uyduları, 2–5 km; her birinin en yenisi gösteriliyor)', '. ', checked]` (the noun right after each count, the source in the parentheses) |
 | `notes.checked` | *250 görüntüleme ve insanlı uydunun 1.234 geçişi kontrol edildi.* |
 | `notes.passTimes` | *Geçiş saati, uydunun buraya en yakın olduğu an; kamuya açık yörünge elemanlarından hesaplandı (indirildi: 2026-11-08 03:31Z). Yerel saatler: America/Toronto.* |
 | computing stages (idle / done) | *Yörünge kataloğu / Katalog yüklendi · Yörünge hesabı · 7 gün / Yörüngeler hesaplandı · Sentinel-2 + Landsat arşivleri / Arşivler arandı · Sahne ve geçiş eşleştirmesi / Sahneler eşleştirildi* |
 | `computing.ready` / `ok` / `seconds` / `percent` | *Rapor hazır* / *OK* / *1,84 sn* / *%62* |
 | `computing.window` | `[strong('7 günlük aralık · '), '1 Kas 05:47 → 8 Kas 05:47 UTC']` |
-| `computing.slow` | *Planetary Computer ve NASA, görüntüleri istek üzerine işliyor; bu adım birkaç saniye sürebilir.* (the comma keeps *NASA görüntüleri* from reading as "NASA images") |
-| `computing.verySlow` | *Görüntü arşivleri geç yanıt veriyor. Yanıt gelmezse geçişler yine de yörünge geometrisinden gösterilir; bunu da belirtiriz.* |
+| `computing.slow` | *Hâlâ yükleniyor. Uzay epey uzak.* |
+| `computing.verySlow` | *Uydu fotoğrafları hiç acele etmiyor.* |
 | `computing.sharedAlt` / `sharedCaption` | *[SAT] görüntüsü: [PLACE]. Seninle paylaşıldı.* / `[strong('Seninle paylaşıldı'), ' · [PLACE], [SAT] tarafından izlendi · 1 Kas Paz, 11:21']` (no name: *Bir uydu görüntüsü*, *bir uydu tarafından*) |
 | `geo.none` | *Bu yeri ufkunun 5°’den fazla üzerinden gören, çalışır durumda hiçbir yerdurağan meteoroloji görüntüleyicisi yok.* (5° is fixed text; *ufkunun* says what the angle measures) |
 | `geo.facts` | *0.0°E · 41,2° yukarıda · 10 dk’da bir* |

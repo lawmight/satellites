@@ -164,7 +164,7 @@ const results: typeof en = {
         ? ['ภาพถ่ายละเอียด ', strong(f.int(o.detailed)), '\u00a0ภาพ (Sentinel-2, Landsat, 10–30\u00a0m)']
         : [strong('ไม่มี'), 'ภาพถ่ายละเอียด (Sentinel-2, Landsat, 10–30\u00a0m)']
       if (o.mosaics) out.push(' · โมเสกรายวันจากดาวเทียมอุตุนิยมวิทยา ', strong(f.int(o.mosaics)), '\u00a0ภาพ (250–375\u00a0m)')
-      if (o.radar) out.push(' · ภาพเรดาร์ ', strong(f.int(o.radar)), '\u00a0ภาพ (Sentinel-1, 20\u00a0m)')
+      if (o.radar) out.push(' · ภาพเรดาร์ ', strong(f.int(o.radar)), '\u00a0ภาพ (20\u00a0m)')
       if (o.geo) {
         out.push(
           ' · ภาพโลกเต็มดวงจากดาวเทียมอุตุนิยมวิทยาค้างฟ้า ',
@@ -269,8 +269,8 @@ const results: typeof en = {
     percent: (pct: number) => f.pct(pct),
     // Two sentences where English has a semicolon. Every "can" stays «อาจ». "We'll say so" is «จะบอกไว้ด้วย»: the
     // word-for-word «บอกไว้ว่าเป็นเช่นนั้น» reads as a translation.
-    slow: 'Planetary Computer และ NASA สร้างภาพตามคำขอ ขั้นตอนนี้อาจใช้เวลาไม่กี่วินาที',
-    verySlow: 'คลังภาพตอบกลับช้า หากไม่ตอบกลับ เราจะยังแสดงการโคจรผ่านจากเรขาคณิตของวงโคจร และจะบอกไว้ด้วย',
+    slow: 'ยังโหลดอยู่ อวกาศอยู่ไกลพอสมควร',
+    verySlow: 'ภาพถ่ายดาวเทียมกำลังมาแบบไม่รีบร้อน',
     // «ภาพของ [PLACE] จาก [SAT]»: possession and source need no particle on the names (§5.2); a Thai word follows the
     // satellite.
     sharedAlt: (sat: string | undefined, place: string) => `ภาพของ ${place} จาก${theSat(sat)}ที่แชร์ให้คุณ`,
@@ -380,6 +380,7 @@ const results: typeof en = {
     sentinel2: (m: number) => `Sentinel-2 L2A · ${m}\u00a0m`,
     landsat: (m: number) => `Landsat C2 L2 · ${m}\u00a0m`,
     sentinel1: (m: number) => `เรดาร์ Sentinel-1 · ${m}\u00a0m`,
+    nisar: (m: number) => `เรดาร์ NISAR · ${m}\u00a0m`,
     other: (m: number) => `${m}\u00a0m`,
   },
   pixel: { m: (m: number) => `${m}\u00a0m`, km: (km: number) => `${km}\u00a0km` },
@@ -388,6 +389,9 @@ const results: typeof en = {
   timelapse: {
     title: 'ไทม์แลปส์',
     sub: 'สถานที่นี้ในแต่ละปี',
+    noEarly: 'ไม่มีภาพเก่าไร้เมฆของที่นี่',
+    finding: 'กำลังค้นหาภาพไร้เมฆที่เก่าที่สุด',
+    noAnswer: 'คลังภาพไม่ตอบกลับ',
   },
   colophon: {
     // The landing's ask, word for word (§3.7); the brand keeps its Latin letters and takes no class noun.

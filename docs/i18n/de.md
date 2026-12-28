@@ -278,7 +278,7 @@ Each reason is a whole sentence in the catalog. Summary.tsx capitalises its firs
 **The footnote under the summary** (`notes.counted`, each count bold, ranges are ground resolution):
 
 > **12** detaillierte Bilder (Sentinel-2, Landsat, 10–30 m) · **3** tägliche Wettermosaike (250–375 m) · **1** Radarbild
-> (Sentinel-1, 20 m) · **1.008** Vollscheibenbilder geostationärer Wettersatelliten (2–5 km; von jedem wird das neueste
+> (20 m) · **1.008** Vollscheibenbilder geostationärer Wettersatelliten (2–5 km; von jedem wird das neueste
 > gezeigt). 1.234 Überflüge von 250 Erdbeobachtungssatelliten und Raumstationen geprüft.
 
 `one` forms: *1 detailliertes Bild*, *1 tägliches Wettermosaik*, *1 Vollscheibenbild*, *1 Überflug von 1 …*.
@@ -616,8 +616,8 @@ The example coordinates in `searchDown` keep the decimal point: they are input s
 | stages (idle / done) | Bahnkatalog / Katalog geladen · Bahnberechnung · 7 Tage / Bahnen berechnet · Archive Sentinel-2 + Landsat / Archive durchsucht · Szenen zuordnen / Szenen zugeordnet |
 | ready / ok / seconds | Bericht fertig / OK / 1,84 s |
 | window (strong part hidden ≤ 420 px) | **7 Tage · **01.11. 05:47 → 08.11. 05:47 UTC (as `head.windowSpan` writes the span; one day *1 Tag · …*. *7-Tage-Fenster* overran the dock, §7) |
-| slow | Planetary Computer und die NASA berechnen Bilder auf Anfrage; dieser Schritt kann einige Sekunden dauern. |
-| verySlow | Die Bildarchive antworten langsam. Bleibt die Antwort aus, zeigen wir die Überflüge trotzdem aus der Bahngeometrie und sagen das dazu. |
+| slow | Lädt noch. Das All ist ziemlich weit weg. |
+| verySlow | Die Satellitenfotos lassen sich ganz schön Zeit. |
 | sharedAlt / sharedCaption | Bild von Sentinel-2C: Waterloo, mit dir geteilt. / **Mit dir geteilt** · Sentinel-2C beobachtete Waterloo · So 01.11., 11:21 |
 
 **Report footnotes** (`engine.note`; they quote the verdict words exactly):

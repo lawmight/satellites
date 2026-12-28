@@ -139,7 +139,7 @@ const results: typeof en = {
       const mosaics = f.plural(o.mosaics, { one: 'dagelijks weermozaïek', other: 'dagelijkse weermozaïeken' })
       if (o.mosaics) out.push(' · ', strong(f.int(o.mosaics)), ` ${mosaics} (250–375 m)`)
       const radar = f.plural(o.radar, { one: 'radarbeeld', other: 'radarbeelden' })
-      if (o.radar) out.push(' · ', strong(f.int(o.radar)), ` ${radar} (Sentinel-1, 20 m)`)
+      if (o.radar) out.push(' · ', strong(f.int(o.radar)), ` ${radar} (20 m)`)
       const geo = ` ${images(o.geo)} van de hele aardschijf, gemaakt door geostationaire weersatellieten (2–5 km; van elke satelliet wordt het nieuwste getoond)`
       if (o.geo) out.push(' · ', strong(f.int(o.geo)), geo)
       out.push(`. ${checked(o.passes, o.satellites)}`)
@@ -220,9 +220,8 @@ const results: typeof en = {
       `${dayMonth(from.ms, 'UTC')} ${from.time} → ${dayMonth(to.ms, 'UTC')} ${to.time} UTC`,
     ],
     percent: (pct: number) => `${f.int(pct)}%`,
-    slow: 'Planetary Computer en NASA maken elk beeld pas op aanvraag; deze stap kan een paar seconden duren.',
-    verySlow:
-      'De beeldarchieven reageren traag. Blijft hun antwoord uit, dan tonen we de overvluchten toch, berekend uit de baangeometrie, en zeggen we dat erbij.',
+    slow: 'Nog aan het laden. De ruimte is best ver weg.',
+    verySlow: 'De satellietfoto’s nemen er rustig de tijd voor.',
     sharedAlt: (sat: string | undefined, place: string) => `Beeld van ${place}, gemaakt door ${sat ?? 'een satelliet'} en met je gedeeld.`,
     sharedCaption: (sat: string | undefined, place: string, when?: PlaceWhen): Rich => [
       strong('Met je gedeeld'),
@@ -310,6 +309,7 @@ const results: typeof en = {
     sentinel2: (m: number) => `Sentinel-2 L2A · ${m} m`,
     landsat: (m: number) => `Landsat C2 L2 · ${m} m`,
     sentinel1: (m: number) => `Sentinel-1 · radar · ${m} m`,
+    nisar: (m: number) => `NISAR · radar · ${m} m`,
     other: (m: number) => `${m} m`,
   },
   pixel: { m: (m: number) => `${m} m`, km: (km: number) => `${km} km` },
@@ -318,6 +318,9 @@ const results: typeof en = {
   timelapse: {
     title: 'Timelapse',
     sub: 'Deze plek, jaar na jaar',
+    noEarly: 'Geen heldere oude foto van deze plek',
+    finding: 'Oudste heldere foto zoeken',
+    noAnswer: 'Het archief gaf geen antwoord',
   },
   colophon: {
     ask: 'Help Watched gratis te houden :)',

@@ -29,9 +29,7 @@ const sats: typeof en = {
 
     // ── Weather satellites in polar orbit ──
     noaaViirs: 'VIIRS 이미저가 관측 폭 3,040 km를 훑으며 하루 두 번 지구 전체를 덮는다.',
-    suomiNpp: '궤도에 오른 첫 VIIRS 이미저로, 2011년부터 관측 폭 3,040 km를 훑어 왔다.',
     /** "has watched": the product's verb, 지켜봐 왔다 */
-    terra: 'MODIS 이미저는 1999년부터 한 번에 2,330 km씩 지구 전체를 지켜봐 왔다.',
     aqua: 'MODIS 이미저는 2002년부터 한 번에 2,330 km씩 지구 전체를 지켜봐 왔다.',
     /** "at 1.1 km": its pixels */
     metop: '유럽의 극궤도 기상위성: AVHRR 이미저, 관측 폭 2,900 km, 픽셀 1.1 km.',
@@ -84,6 +82,12 @@ const sats: typeof en = {
     spot7: 'SPOT 6의 쌍둥이 위성으로, 아제르바이잔이 Azersky라는 이름으로 운용한다.',
     kompsat3: '한국의 이미저(아리랑 3호): 전정색 픽셀 70 cm.',
     kompsat3a: '한국의 이미저(아리랑 3A호): 전정색 픽셀 55 cm, 적외선 채널.',
+    kompsat7: '한국의 이미저(아리랑 7호): 전정색 픽셀 30 cm.',
+    spaceEyeT: '한국의 이미저: 전정색 픽셀 25 cm.',
+    satellogic: 'Satellogic의 NewSat 이미저: 픽셀 약 1 m 이하.',
+    grus: '일본의 상업 이미저: 픽셀 약 2.5 m 이하.',
+    cartosat: '인도 정부의 이미저: 전정색 픽셀 1 m 미만.',
+    iride: '이탈리아 지구 관측 프로그램 IRIDE의 소형 관측 위성.',
     jilin1: '중국 상업 위성군 Jilin-1의 위성: 픽셀 1 m 미만의 이미저.',
     superview: '중국의 상업 이미저: 픽셀 약 50 cm 이하.',
     gaofenWideField: '중국 정부의 이미저: 전정색 카메라 2 m, 광시야 카메라 16 m.',

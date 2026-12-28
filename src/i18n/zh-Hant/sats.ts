@@ -29,8 +29,6 @@ const sats: typeof en = {
 
     // ── Weather satellites in polar orbit ──
     noaaViirs: `它的 VIIRS 成像儀掃描帶 3,040${NB}km 寬，每天涵蓋整個地球兩次。`,
-    suomiNpp: `軌道上第一台 VIIRS 成像儀，從 2011${NB}年起持續掃描地面，掃描帶 3,040${NB}km 寬。`,
-    terra: `它的 MODIS 成像儀從 1999${NB}年起一直注視整個地球，一次涵蓋 2,330${NB}km 寬的範圍。`,
     aqua: `它的 MODIS 成像儀從 2002${NB}年起一直注視整個地球，一次涵蓋 2,330${NB}km 寬的範圍。`,
     metop: `歐洲的極軌氣象衛星，搭載的 AVHRR 成像儀掃描帶 2,900${NB}km 寬，每像素 1.1${NB}km。`,
     sentinel3: `它的 OLCI 儀器以 21${NB}個波段記錄陸地和海洋的顏色，掃描帶 1,270${NB}km 寬。`,
@@ -76,6 +74,12 @@ const sats: typeof en = {
     spot7: 'SPOT 6 的雙子衛星，由亞塞拜然以 Azersky 之名營運。',
     kompsat3: `南韓的成像衛星，黑白波段每像素 70${NB}cm。`,
     kompsat3a: `南韓的成像衛星，黑白波段每像素 55${NB}cm，另有一個紅外線波段。`,
+    kompsat7: `南韓的成像衛星，黑白波段每像素 30${NB}cm。`,
+    spaceEyeT: `南韓的成像衛星，黑白波段每像素 25${NB}cm。`,
+    satellogic: `Satellogic 的 NewSat 成像衛星，每像素約 1${NB}m 或更細。`,
+    grus: `日本的商業成像衛星，每像素約 2.5${NB}m 或更細。`,
+    cartosat: `印度政府的成像衛星，黑白波段每像素不到 1${NB}m。`,
+    iride: '義大利 IRIDE 地球觀測計畫的小型成像衛星。',
     jilin1: `中國吉林一號商業衛星星座的成員，成像儀每像素不到 1${NB}m。`,
     superview: `中國的商業成像衛星，每像素約 50${NB}cm 或更細。`,
     gaofenWideField: `中國政府的成像衛星，搭載每像素 2${NB}m 的黑白相機和每像素 16${NB}m 的寬視場相機。`,

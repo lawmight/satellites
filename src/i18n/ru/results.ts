@@ -172,7 +172,7 @@ const results: typeof en = {
       }
       if (o.radar) {
         const radar = f.plural(o.radar, { one: 'радарный снимок', few: 'радарных снимка', many: 'радарных снимков', other: 'радарного снимка' })
-        out.push(' · ', strong(int(o.radar)), `\u00a0${radar} (Sentinel-1, 20\u00a0м)`)
+        out.push(' · ', strong(int(o.radar)), `\u00a0${radar} (20\u00a0м)`)
       }
       if (o.geo) {
         out.push(
@@ -258,9 +258,8 @@ const results: typeof en = {
       `${dayMonth(from.ms, 'UTC')} ${from.time} → ${dayMonth(to.ms, 'UTC')} ${to.time}\u00a0UTC`,
     ],
     percent: (pct: number) => `${f.int(pct)}%`,
-    slow: 'Planetary Computer и NASA готовят снимки по запросу. Этот шаг может занять несколько секунд.',
-    verySlow:
-      'Архивы снимков отвечают медленно. Если они не ответят, мы всё равно покажем пролёты по геометрии орбит и скажем об этом.',
+    slow: 'Ещё загружаем. Космос довольно далеко.',
+    verySlow: 'Спутниковые снимки никуда не торопятся.',
     sharedAlt: (sat: string | undefined, place: string) => `Снимок ${fromSat(sat)}: ${title(place)} С тобой поделились этим снимком.`,
     // The day goes before the sentence, so the sentence about the place keeps its full stop at the end.
     sharedCaption: (sat: string | undefined, place: string, when?: PlaceWhen): Rich => [
@@ -358,6 +357,7 @@ const results: typeof en = {
     sentinel2: (m: number) => `Sentinel-2 L2A · ${m}\u00a0м`,
     landsat: (m: number) => `Landsat C2 L2 · ${m}\u00a0м`,
     sentinel1: (m: number) => `Радар Sentinel-1 · ${m}\u00a0м`,
+    nisar: (m: number) => `Радар NISAR · ${m}\u00a0м`,
     other: (m: number) => `${m}\u00a0м`,
   },
   pixel: { m: (m: number) => `${m}\u00a0м`, km: (km: number) => `${km}\u00a0км` },
@@ -366,6 +366,9 @@ const results: typeof en = {
   timelapse: {
     title: 'Таймлапс',
     sub: 'Это место год за годом',
+    noEarly: 'Ясного старого снимка этого места нет',
+    finding: 'Поиск самого старого ясного снимка',
+    noAnswer: 'Архив не ответил',
   },
   colophon: {
     ask: 'Помогите Watched остаться бесплатным :)',

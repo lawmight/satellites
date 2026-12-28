@@ -39,9 +39,7 @@ const sats: typeof en = {
 
     /** §3.13, word for word */
     noaaViirs: 'VIIRS görüntüleyicisi 3.040 km’lik bir şeridi tarar ve bütün gezegeni günde iki kez kapsar.',
-    suomiNpp: 'Yörüngedeki ilk VIIRS görüntüleyicisi: 2011’den beri 3.040 km’lik bir şeridi tarıyor.',
     /** §3.13, word for word */
-    terra: 'MODIS görüntüleyicisi 1999’dan beri bütün gezegeni her seferinde 2.330 km’lik bir şeritle izliyor.',
     aqua: 'MODIS görüntüleyicisi 2002’den beri bütün gezegeni her seferinde 2.330 km’lik bir şeritle izliyor.',
     /** "at 1.1 km": pixels 1.1 km across */
     metop: 'Kutupsal yörüngedeki Avrupa meteoroloji uydusu; AVHRR görüntüleyicisi 2.900 km’lik bir şeridi 1,1 km’lik piksellerle kapsar.',
@@ -93,6 +91,12 @@ const sats: typeof en = {
     spot7: 'SPOT 6’nın ikizi; Azerbaycan onu Azersky adıyla işletiyor.',
     kompsat3: '70 cm pankromatik pikselli Güney Kore görüntüleme uydusu.',
     kompsat3a: '55 cm pankromatik pikselli ve kızılötesi kanallı Güney Kore görüntüleme uydusu.',
+    kompsat7: '30 cm pankromatik pikselli Güney Kore görüntüleme uydusu.',
+    spaceEyeT: '25 cm pankromatik pikselli Güney Kore görüntüleme uydusu.',
+    satellogic: 'Yaklaşık 1 m ya da daha iyi çözünürlüklü bir Satellogic NewSat görüntüleme uydusu.',
+    grus: 'Yaklaşık 2,5 m ya da daha iyi çözünürlüklü bir Japon ticari görüntüleme uydusu.',
+    cartosat: 'Metre altı pankromatik pikselli, Hindistan devletine ait görüntüleme uydusu.',
+    iride: 'İtalya’nın IRIDE Dünya gözlem programına ait küçük bir görüntüleme uydusu.',
     jilin1: 'Çin’in ticari Jilin-1 uydu takımyıldızının bir parçası; metre altı çözünürlüklü görüntüleyiciler taşır.',
     superview: 'Yaklaşık 50 cm ya da daha iyi çözünürlüklü bir Çin ticari görüntüleme uydusu.',
     gaofenWideField: 'Çin devletine ait görüntüleme uydusu; 2 m pankromatik ve 16 m geniş alan kameraları taşır.',

@@ -30,14 +30,14 @@
 
 ## What it does
 
-- **Finds the passes.** Your browser replays the week's orbits for about 400 imaging, weather, radar and crewed
+- **Finds the passes.** Your browser replays the week's orbits for about 500 imaging, weather, radar and crewed
   satellites and notes every time one could see your spot.
-- **Finds the images.** It searches the Sentinel-2, Landsat and Sentinel-1 radar archives and NASA's and EUMETSAT's
+- **Finds the images.** It searches the Sentinel-2, Landsat, and Sentinel-1 and NISAR radar archives and NASA's and EUMETSAT's
   weather imagery, matches each image to the pass that took it, and checks whether your spot was under cloud.
 - **Replays a pass.** The satellite flies its real track while its swath sweeps the place, then the photo develops
   line by line in the direction of flight, the way the camera recorded it.
-- **Plays a time-lapse.** One clear Sentinel-2 look a year since 2015, the same 10 km square every time, as a loop
-  you can save as a video.
+- **Plays a time-lapse.** A clear look about every three years since the 1980s (Landsat, then the sharper Sentinel-2), or one a
+  year since 2015: the same square every time, as a loop you can save as a video.
 - **Shares it.** Every link unfurls into a card made from the real photo.
 
 <p align="center">
@@ -135,9 +135,9 @@ More in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) and, for the visual syste
 
 ## Privacy
 
-- **Coarse by design.** A lookup is stored as a 10 km cell; a share, as a point rounded to about 1 km. No exact
+- **Coarse by design.** A search is stored as a 10 km cell; a share, as a point rounded to about 1 km. No exact
   coordinates, IP addresses or full referrers, ever.
-- **Short-lived.** Raw events and visits are deleted after 48 hours, leaving only counts. Visits are tied to a random
+- **Short-lived.** Raw events and visits are deleted after about 48 hours (sooner on busy days), leaving only counts. Visits are tied to a random
   ID that lives as long as the tab.
 - **Mostly offline.** Place names come from a list that ships with the site, so most searches never leave your
   browser.
@@ -180,7 +180,7 @@ source maps listed at the top of `scripts/build-textures.py`.
 
 | URL | What it does |
 |:--|:--|
-| `/?q=lat,lon&n=name` | Open a place. Add `&p=<pass id>` for a pass, or `&tl=1` for its time-lapse. |
+| `/?q=lat,lon&n=name` | Open a place. Add `&p=<pass id>` for a pass, `&tl=long` for its time-lapse since the 1980s, or `&tl=1` for the one since 2015. |
 | `/place/<slug>` | A well-known place's own page (`/place` lists them). Built files: `npm run dev:worker`, not `npm run dev`. |
 | `/?debug=gl` | WebGL diagnostics. |
 | `/?sandbox=<name>` | Development pages: `engine`, `backend`, `globe`, `imagery`, `results`, `shell`. |
@@ -189,7 +189,7 @@ source maps listed at the top of `scripts/build-textures.py`.
 ## Self-hosting
 
 A fork runs as is, with no backend: deploy it to Cloudflare Workers and turn on GitHub Actions so the orbit
-catalog refreshes. Supabase (lookups, shares, stats) is optional. Step by step:
+catalog refreshes. Supabase (shares, usage stats) is optional. Step by step:
 [`docs/SELF-HOSTING.md`](docs/SELF-HOSTING.md).
 
 <details>
