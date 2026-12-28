@@ -85,7 +85,7 @@ jobs:
             extra="$(git rev-list "origin/${SYNC_BRANCH}" --not origin/main upstream/main)"
             human=""
             if [ -n "$extra" ]; then
-              human="$(git log --format='%an' $extra | grep -vx 'github-actions[bot]' || true)"
+              human="$(git log --no-walk --format='%an' $extra | grep -vx 'github-actions[bot]' || true)"
             fi
             if [ -n "$human" ]; then
               echo "Keeping ${SYNC_BRANCH}; it has commits that are not from the sync bot."
