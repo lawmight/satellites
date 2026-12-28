@@ -15,6 +15,7 @@ on:
 permissions:
   contents: write
   pull-requests: write
+  issues: write
 
 concurrency:
   group: sync-upstream
@@ -99,10 +100,38 @@ jobs:
           )"
           body="$(printf '%s\n' "$body" | sed -E 's/^[[:space:]]{2}//')"
           existing="$(gh api "repos/${GITHUB_REPOSITORY}/pulls?head=${GITHUB_REPOSITORY_OWNER}:${SYNC_BRANCH}&state=open" --jq '.[0].number // empty')"
+          set +e
           if [ -n "$existing" ]; then
-            gh api -X PATCH "repos/${GITHUB_REPOSITORY}/pulls/${existing}" -f title="$title" -f body="$body" >/dev/null
-            echo "Updated conflict pull request #${existing}."
+            pr_out="$(gh api -X PATCH "repos/${GITHUB_REPOSITORY}/pulls/${existing}" -f title="$title" -f body="$body" 2>&1)"
+            pr_status=$?
           else
-            url="$(gh api -X POST "repos/${GITHUB_REPOSITORY}/pulls" -f title="$title" -f head="${SYNC_BRANCH}" -f base="main" -f body="$body" --jq .html_url)"
-            echo "Opened ${url}."
+            pr_out="$(gh api -X POST "repos/${GITHUB_REPOSITORY}/pulls" -f title="$title" -f head="${SYNC_BRANCH}" -f base="main" -f body="$body" 2>&1)"
+            pr_status=$?
+          fi
+          set -e
+          if [ "$pr_status" -eq 0 ]; then
+            echo "Conflict pull request is up to date."
+            exit 0
+          fi
+          # Actions cannot open pull requests on this fork. Keep one issue.
+          issue_title="Upstream sync blocked"
+          issue_body="$(cat <<EOF
+          GitHub could not merge \`dev-Armaan/satellites\` into this fork.
+
+          Conflict markers are on \`sync/upstream-main\`.
+
+          Pull request create/update failed:
+          \`\`\`
+          ${pr_out}
+          \`\`\`
+          EOF
+          )"
+          issue_body="$(printf '%s\n' "$issue_body" | sed -E 's/^[[:space:]]{2}//')"
+          issue="$(gh api "repos/${GITHUB_REPOSITORY}/issues?state=open&per_page=100" --jq ".[] | select(.pull_request == null and .title == \"${issue_title}\") | .number" | head -n 1)"
+          if [ -n "$issue" ]; then
+            gh api -X PATCH "repos/${GITHUB_REPOSITORY}/issues/${issue}" -f title="$issue_title" -f body="$issue_body" >/dev/null
+            echo "Updated issue #${issue}."
+          else
+            issue_url="$(gh api -X POST "repos/${GITHUB_REPOSITORY}/issues" -f title="$issue_title" -f body="$issue_body" --jq .html_url)"
+            echo "Opened ${issue_url}."
           fi
