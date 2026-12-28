@@ -118,7 +118,7 @@ const results: typeof en = {
     counted: (o: { detailed: number; mosaics: number; radar: number; geo: number; passes: number; satellites: number }): Rich => {
       const out: Part[] = ['詳細画像', strong(f.int(o.detailed)), '枚（Sentinel-2、Landsat、10〜30 m）']
       if (o.mosaics) out.push(' · 気象衛星の日別画像', strong(f.int(o.mosaics)), '枚（250〜375 m）')
-      if (o.radar) out.push(' · レーダー画像', strong(f.int(o.radar)), '枚（Sentinel-1、20 m）')
+      if (o.radar) out.push(' · レーダー画像', strong(f.int(o.radar)), '枚（20 m）')
       if (o.geo) out.push(' · 静止気象衛星の全球画像', strong(f.int(o.geo)), '枚（2〜5 km、表示は各衛星の最新の1枚）')
       out.push(`。${checkedJa(o.passes, o.satellites)}`)
       return out
@@ -213,9 +213,8 @@ const results: typeof en = {
       `${dayMonth(from.ms, 'UTC')} ${from.time} → ${dayMonth(to.ms, 'UTC')} ${to.time} UTC`,
     ],
     percent: (pct: number) => `${f.int(pct)}%`,
-    slow: 'Planetary ComputerとNASAは画像をその都度生成するため、この段階には数秒かかることがある。',
-    /** 軌道計算のみ, the engine footnotes' words for "from orbital geometry only" (./engine.ts note.archiveSlow) */
-    verySlow: '画像アーカイブの応答が遅れている。応答がなければ、通過は軌道計算のみで示し、そのことを注記する。',
+    slow: 'まだ読み込んでいる。宇宙はけっこう遠い。',
+    verySlow: '衛星写真はずいぶんのんびりしている。',
     /** "共有された、Sentinel-2CによるWaterlooの画像。" (no name: ある衛星) */
     sharedAlt: (sat: string | undefined, place: string) => `共有された、${sat ?? 'ある衛星'}による${place}の画像。`,
     /** "**共有リンク** · Sentinel-2CがWaterlooを見ていた · 11/1(日) 16:14" (the same word as the pass header's tag) */
@@ -317,6 +316,7 @@ const results: typeof en = {
     sentinel2: (m: number) => `Sentinel-2 L2A · ${m} m`,
     landsat: (m: number) => `Landsat C2 L2 · ${m} m`,
     sentinel1: (m: number) => `Sentinel-1レーダー · ${m} m`,
+    nisar: (m: number) => `NISARレーダー · ${m} m`,
     other: (m: number) => `${m} m`,
   },
   pixel: { m: (m: number) => `${m} m`, km: (km: number) => `${km} km` },
@@ -325,6 +325,9 @@ const results: typeof en = {
   timelapse: {
     title: 'タイムラプス',
     sub: 'この場所の年ごとの変化',
+    noEarly: 'ここの古い晴天画像はない',
+    finding: '最も古い晴天画像を検索中',
+    noAnswer: 'アーカイブが応答しなかった',
   },
   colophon: {
     ask: 'Watchedの無料運営を応援する :)',

@@ -3,6 +3,10 @@
  * and `admin_live` (what was counted since: sessions, searches and shares only, cheap enough to ask for at any time).
  * supabase-js lives only in this chunk (the app talks to PostgREST with fetch, src/lib/backend.ts).
  *
+ * The health line reads `admin_health` (0038): the database's size and the raw tables' state, as maintenance last left
+ * them, the nightly backup's last result (0039), and how events reach the database (0040: through the buffer, and what
+ * was turned away).
+ *
  * The page is not the security boundary: admin_stats checks the signed-in email against a private
  * admins table inside the database and refuses everyone else (anon has no grant at all).
  */
@@ -133,6 +137,41 @@ export interface LiveCounts {
   hours: LiveHour[] | null
 }
 
+/** The database's state for the health line (admin_health, 0038). Times in ms, sizes in bytes; null: not recorded. */
+export interface Health {
+  /** The database's clock when it answered */
+  at: number
+  /** Every database on the server, as Supabase counts the plan's database size */
+  dbBytes: number | null
+  /** Raw events and tabs, with their indexes, at the last upkeep run (0037), and what they may take */
+  rawBytes: number | null
+  rawBudget: number | null
+  /** The oldest raw event at that run */
+  rawFrom: number | null
+  /** When the space budget last dropped hours before their 48 (null: never) */
+  cutAt: number | null
+  /** The last upkeep run of the raw tables (:17 and :47) and its error */
+  partsAt: number | null
+  partsError: string | null
+  /** The last hourly maintenance run (the rollups) */
+  maintAt: number | null
+  /** The last nightly backup (0039): when it finished, its data and the part read from the database that night (JSON
+   *  text, bytes), the last night's error (null once a night succeeds), and whether the Worker has a key at all */
+  backupAt: number | null
+  backupBytes: number | null
+  backupFetched: number | null
+  backupError: string | null
+  backupKey: boolean
+  /** Visits and events turned away in the last 24 hours (0040: by the event buffer, or the database's overall limit) */
+  missedVisits: number | null
+  missedEvents: number | null
+  /** The last hour's batches stored, and how many came through the buffer (null before 0040) */
+  batches: number | null
+  relayed: number | null
+  /** The buffer's last call to the database (null: it has never called) */
+  bufferAt: number | null
+}
+
 export type StatsResult = { ok: true; stats: AdminStats } | { ok: false; denied: boolean; message: string }
 
 export async function fetchStats(range: Range): Promise<StatsResult> {
@@ -158,6 +197,18 @@ export async function fetchLive(range: Range): Promise<LiveCounts | null | undef
   const { data, error } = await sb.rpc('admin_live', { p_range: range })
   if (error) return error.code === 'PGRST202' || error.code === '42883' ? null : undefined // no such function: before 0023
   return parseLive(data)
+}
+
+/**
+ * The health line's numbers. Null when the database has no admin_health (before 0038): the page shows no line.
+ * Undefined when the request failed: the page keeps what it has.
+ */
+export async function fetchHealth(): Promise<Health | null | undefined> {
+  const sb = supabase()
+  if (!sb) return null
+  const { data, error } = await sb.rpc('admin_health')
+  if (error) return error.code === 'PGRST202' || error.code === '42883' ? null : undefined
+  return parseHealth(data)
 }
 
 /** Postgres query_canceled: the authenticated role's statement_timeout (exported for tests). */
@@ -233,4 +284,36 @@ export function parseLive(v: unknown): LiveCounts | null {
  */
 export function liveFor(stats: Pick<AdminStats, 'range' | 'cachedAt'>, live: LiveCounts | null): LiveCounts | null {
   return live && live.range === stats.range && stats.cachedAt != null && live.since === stats.cachedAt ? live : null
+}
+
+/** Defensive parse of admin_health's JSON (exported for tests): null without the database's clock. */
+export function parseHealth(v: unknown): Health | null {
+  if (!isObj(v)) return null
+  const at = numOrNull(v.at)
+  if (at == null) return null
+  const n = (k: string): number | null => {
+    const x = numOrNull(v[k])
+    return x != null && x >= 0 ? x : null
+  }
+  return {
+    at,
+    dbBytes: n('dbBytes'),
+    rawBytes: n('rawBytes'),
+    rawBudget: n('rawBudget'),
+    rawFrom: n('rawFrom'),
+    cutAt: n('cutAt'),
+    partsAt: n('partsAt'),
+    partsError: typeof v.partsError === 'string' && v.partsError ? v.partsError : null,
+    maintAt: n('maintAt'),
+    backupAt: n('backupAt'),
+    backupBytes: n('backupBytes'),
+    backupFetched: n('backupFetched'),
+    backupError: typeof v.backupError === 'string' && v.backupError ? v.backupError : null,
+    backupKey: v.backupKey === true,
+    missedVisits: n('missedVisits'),
+    missedEvents: n('missedEvents'),
+    batches: n('batches'),
+    relayed: n('relayed'),
+    bufferAt: n('bufferAt'),
+  }
 }

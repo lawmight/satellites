@@ -576,7 +576,7 @@ numbers with `fmt('ko')`. "(same)" means the English stays as it is.
 | why.none | 이미지를 공개하는 관측 위성은 낮에 이곳 상공을 지나가지 않았다. |
 | verdictGroup | 분류별 통과. 누르면 해당 목록으로 이동한다. |
 | verdictReadout | [N]회: [TITLE] |
-| notes.counted | **[N]**장 상세 이미지(Sentinel-2, Landsat, 10~30 m) · **[N]**장 일일 기상 합성 이미지(250~375 m) · **[N]**장 레이더 이미지(Sentinel-1, 20 m) · **[N]**장 정지궤도 기상위성의 지구 전면 이미지(2~5 km, 위성마다 가장 최신 이미지를 보여 준다). 관측 위성과 유인 위성 [S]기의 통과 [P]회를 확인했다. Write it noun first: 상세 이미지 **29**장(…) · 일일 기상 합성 이미지 **12**장(…) …; the strong part is the number alone, the counter text after it. |
+| notes.counted | **[N]**장 상세 이미지(Sentinel-2, Landsat, 10~30 m) · **[N]**장 일일 기상 합성 이미지(250~375 m) · **[N]**장 레이더 이미지(20 m) · **[N]**장 정지궤도 기상위성의 지구 전면 이미지(2~5 km, 위성마다 가장 최신 이미지를 보여 준다). 관측 위성과 유인 위성 [S]기의 통과 [P]회를 확인했다. Write it noun first: 상세 이미지 **29**장(…) · 일일 기상 합성 이미지 **12**장(…) …; the strong part is the number alone, the counter text after it. |
 | notes.checked | 관측 위성과 유인 위성 [S]기의 통과 [P]회를 확인했다. |
 | notes.passTimes | 통과 시각은 각 위성이 [PLACE]에 가장 가까웠던 때로, 공개 궤도 요소로 계산했다(받은 시각 [STAMP]). 현지 시각은 [ZONE] 기준이다. (no stamp: …계산했다.) |
 | sheetLabel / computingPasses | [PLACE] 상공의 위성 / 통과 계산 중 |
@@ -602,8 +602,8 @@ numbers with `fmt('ko')`. "(same)" means the English stays as it is.
 | computing.stages | 궤도 카탈로그 / 카탈로그 준비됨 · 궤도 계산 · [N]일 / 궤도 계산됨 · Sentinel-2 + Landsat 아카이브 / 아카이브 검색됨 · 장면과 통과 대조 / 장면 대조됨 |
 | computing.ready / ok / seconds / percent | 보고서 준비됨 / OK / 1.84초 / 42% |
 | computing.window | `[strong('7일 · '), '[DAY] [TIME] → [DAY] [TIME] UTC']` (the rest reads alone on phones; no 기간: with it the line's end was cut on a 1280 px laptop) |
-| computing.slow | Planetary Computer와 NASA는 요청이 올 때마다 이미지를 렌더링한다. 이 단계는 몇 초 걸릴 수 있다. |
-| computing.verySlow | 이미지 아카이브의 응답이 느리다. 끝내 응답하지 않으면 통과는 궤도 계산만으로 보여 주고, 그렇다고 밝힌다. |
+| computing.slow | 아직 불러오는 중이다. 우주는 꽤 멀다. |
+| computing.verySlow | 위성 사진이 한껏 여유를 부리고 있다. |
 | computing.sharedAlt | [SAT] 위성이 찍은 [PLACE] 일대 이미지. 공유받은 이미지다. (no name: 이름 미상 위성이 …) |
 | computing.sharedCaption | `[strong('공유받음'), ' · [SAT] 위성이 [PLACE] 일대를 지켜봤다 · [DAY], [TIME]']` |
 | geo.none | 운용 중인 정지궤도 기상위성 중 이곳을 고도각 5° 이상에서 보는 것은 없다. |
@@ -1049,7 +1049,7 @@ stay spaced as the press writes them. US states and administrative units take �
 - Groom Lake is written as a name (그룸 레이크), as the press does, not translated as 그룸 호수.
 - Chernobyl stays 체르노빌: the English keeps the plant's established name, and so does Korean here; the 2022
   committee form 초르노빌 is not used for this chip (a deliberate choice, §8).
-- Usage stats, record_lookup and shares keep the English label (`canonicalLabel`), so counts never split by language.
+- Usage stats and shares keep the English label (`canonicalLabel`), so counts never split by language.
 
 ---
 
@@ -1651,7 +1651,7 @@ them there, and only after a Korean specimen check.
   network geocoders, asked in English, return `Sea of Japan` and `Liancourt Rocks`, so a headline could read 위성 31기가
   Sea of Japan 일대를 지켜봤다. **Decision:** ship a display-only override for ko, keyed on the English label plus a
   bounding box, under 1 kB in the `ko` chunk, that changes the name and nothing else (the where line stays the data's;
-  stats, record_lookup and shares keep the English label, as `canonicalLabel` already does for curated places):
+  stats and shares keep the English label, as `canonicalLabel` already does for curated places):
 
   | English data label | Shown in ko |
   |---|---|

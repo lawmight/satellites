@@ -22,8 +22,6 @@ const sats: typeof en = {
 
     // ── Weather satellites in polar orbit ──
     noaaViirs: '它的 VIIRS 成像仪扫过 3,040 km 宽的成像带，每天覆盖整个地球两次。',
-    suomiNpp: '轨道上的第一台 VIIRS 成像仪，自2011年起以 3,040 km 的幅宽扫描地面。',
-    terra: '自1999年起，它的 MODIS 成像仪一直以 2,330 km 的幅宽注视整个地球。',
     aqua: '自2002年起，它的 MODIS 成像仪一直以 2,330 km 的幅宽注视整个地球。',
     metop: '欧洲的极轨气象卫星；搭载的 AVHRR 成像仪幅宽 2,900 km，每像素 1.1 km。',
     sentinel3: '它的 OLCI 仪器以 21 个波段记录陆地和海洋的颜色，幅宽 1,270 km。',
@@ -67,6 +65,12 @@ const sats: typeof en = {
     spot7: 'SPOT 6 的孪生星，由阿塞拜疆以 Azersky 的名称运营。',
     kompsat3: '韩国的成像卫星，全色像素 70 cm。',
     kompsat3a: '韩国的成像卫星，全色像素 55 cm，另有一个红外通道。',
+    kompsat7: '韩国的成像卫星，全色像素 30 cm。',
+    spaceEyeT: '韩国的成像卫星，全色像素 25 cm。',
+    satellogic: 'Satellogic 的 NewSat 成像卫星，每像素约 1 m 或更精细。',
+    grus: '日本的商业成像卫星，每像素约 2.5 m 或更精细。',
+    cartosat: '印度政府的成像卫星，全色像素达到亚米级。',
+    iride: '意大利 IRIDE 地球观测计划的小型成像卫星。',
     jilin1: '吉林一号商业星座的一员，搭载亚米级成像仪。',
     superview: '中国的商业成像卫星，每像素约 50 cm 或更精细。',
     gaofenWideField: '中国政府的成像卫星，搭载 2 m 全色相机和 16 m 宽幅相机。',

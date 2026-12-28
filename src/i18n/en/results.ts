@@ -174,7 +174,7 @@ export default ns('results', {
       const out: Part[] = [strong(en.int(o.detailed)), ` detailed ${images(o.detailed)} (Sentinel-2, Landsat, 10–30 m)`]
       const mosaics = en.plural(o.mosaics, { one: 'mosaic', other: 'mosaics' })
       if (o.mosaics) out.push(' · ', strong(en.int(o.mosaics)), ` daily weather ${mosaics} (250–375 m)`)
-      if (o.radar) out.push(' · ', strong(en.int(o.radar)), ` radar ${images(o.radar)} (Sentinel-1, 20 m)`)
+      if (o.radar) out.push(' · ', strong(en.int(o.radar)), ` radar ${images(o.radar)} (20 m)`)
       const geo = ` full-disc ${images(o.geo)} from geostationary weather satellites (2–5 km; the newest of each is shown)`
       if (o.geo) out.push(' · ', strong(en.int(o.geo)), geo)
       out.push(`. ${checkedEn(o.passes, o.satellites)}`)
@@ -327,9 +327,9 @@ export default ns('results', {
     /** The progress bar's percentage (mono) */
     percent: (pct: number) => `${en.int(pct)}%`,
     /** After 7 s on the archive step (body text under the readout) */
-    slow: 'Planetary Computer and NASA render on demand; this step can take a few seconds.',
+    slow: 'Still loading. Space is pretty far away.',
     /** …after 16 s */
-    verySlow: 'The image archives are slow to answer. If they don’t, the passes will still be shown from orbital geometry, and we’ll say so.',
+    verySlow: 'The satellite photos are taking their sweet time.',
     /**
      * A shared link's picture, shown while the recipient's own report computes. `sat` is the satellite's name, absent
      * when the share did not say: write your own words for "a satellite" then
@@ -507,6 +507,7 @@ export default ns('results', {
     sentinel2: (m: number) => `Sentinel-2 L2A · ${m} m`,
     landsat: (m: number) => `Landsat C2 L2 · ${m} m`,
     sentinel1: (m: number) => `Sentinel-1 radar · ${m} m`,
+    nisar: (m: number) => `NISAR radar · ${m} m`,
     other: (m: number) => `${m} m`,
   },
   /** A picture's ground pixel alone ("10 m", "2 km"): whole numbers, never grouped */
@@ -518,6 +519,12 @@ export default ns('results', {
     title: 'Time-lapse',
     /** Under it: what it shows (the row's accessible name is the two lines together) */
     sub: 'This place, year by year',
+    /** In the frame for its two pictures, then and now, where the archive has no clear old one (13 px, may wrap) */
+    noEarly: 'No clear early picture of this place',
+    /** In the same frame while the two are on their way (may wrap; no full stop) */
+    finding: 'Finding the oldest clear photo',
+    /** In the same frame when the archive failed: the time-lapse’s `noAnswer`, without its full stop */
+    noAnswer: 'The archive did not answer',
   },
 
   /**

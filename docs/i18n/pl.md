@@ -721,8 +721,8 @@ genitive plural.
 | `stages` | catalog *Katalog orbit* / *Katalog wczytany* · propagate *Propagacja orbit · 7 dni* / *Orbity wyliczone* · archive *Archiwa Sentinel-2 + Landsat* / *Archiwa przeszukane* · match *Dopasowywanie scen do przelotów* / *Sceny dopasowane* |
 | `ready` / `ok` / `seconds` / `percent` | *Raport gotowy* / *OK* / *1,84 s* / *42%* |
 | `window` | `[strong('Okno 7 dni · '), '1 lis 05:47 → 8 lis 05:47 UTC']` |
-| `slow` | *Planetary Computer i NASA renderują obrazy na żądanie; ten krok może potrwać kilka sekund.* |
-| `verySlow` | *Archiwa obrazów odpowiadają powoli. Jeśli nie odpowiedzą, pokażemy przeloty z samej geometrii orbit i powiemy o tym.* |
+| `slow` | *Wciąż wczytujemy. Kosmos jest dość daleko.* |
+| `verySlow` | *Zdjęciom satelitarnym wyraźnie się nie spieszy.* |
 | `progress.loadingCatalog` | *Wczytywanie katalogu orbit* |
 | `progress.catalog` | *Katalog · 16 893 obiekty* |
 | `progress.propagateStart` | *Propagacja 412 orbit · 7 dni* (`one` *1 orbity*) |
@@ -815,7 +815,7 @@ the season and nothing else (§8).
 | `results.sheetLabel(place)` / `shareWeekLabel` | *[PLACE]: satelity nad tym miejscem* / *Udostępnij ten tydzień: [PLACE]* (*tamten tydzień* for an older week) |
 | `results.head.newSearch` / `cancel` / `close` / `change` | *Szukaj* / *Anuluj* / *Zamknij* / *Zmień* (the three share one box: keep them about as long as the English) |
 | `results.footer.checkPlace` / `clearest` | `[strong('Sprawdź '), 'swoje miejsce']` / `[strong('Zobacz '), 'najczystsze ujęcie']` (each reads alone without its strong part) |
-| `results.notes.counted` | *[12] dokładnych obrazów (Sentinel-2, Landsat, 10–30 m) · [3] dzienne mozaiki pogodowe (250–375 m) · [2] obrazy radarowe (Sentinel-1, 20 m) · [1700] obrazów pełnej tarczy z geostacjonarnych satelitów pogodowych (2–5 km; pokazujemy najnowszy z każdego). Sprawdzono [812] przelotów ([412] satelitów obserwacyjnych i stacji załogowych).* |
+| `results.notes.counted` | *[12] dokładnych obrazów (Sentinel-2, Landsat, 10–30 m) · [3] dzienne mozaiki pogodowe (250–375 m) · [2] obrazy radarowe (20 m) · [1700] obrazów pełnej tarczy z geostacjonarnych satelitów pogodowych (2–5 km; pokazujemy najnowszy z każdego). Sprawdzono [812] przelotów ([412] satelitów obserwacyjnych i stacji załogowych).* |
 | `results.notes.passTimes` | *Czas przelotu to chwila, w której satelita był najbliżej tego miejsca, liczona z publicznych elementów orbitalnych (pobranych 2026-11-08 03:31Z). Czas lokalny: America/Toronto.* |
 | `results.geo.none` | *Żaden działający geostacjonarny satelita pogodowy nie widzi tego miejsca wyżej niż 5° nad horyzontem.* |
 | `results.geo.facts` | *0.0°E · elewacja 23,4° · co 10 min* |
@@ -1033,7 +1033,7 @@ Notes:
   means the alien-legend crop circles.
 - Curated labels may be declined inside themselves (*Piramidy w Gizie*, *Szklarnie w Almerii*), because a translator
   writes them. Once picked, the label becomes [PLACE] and obeys §5.1 like any other.
-- Usage stats, `record_lookup` and links keep the English label (`canonicalLabel`), so counts never split by language.
+- Usage stats and links keep the English label (`canonicalLabel`), so counts never split by language.
 
 ---
 

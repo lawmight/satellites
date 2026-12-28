@@ -189,7 +189,7 @@ const results: typeof en = {
       }
       if (o.radar) {
         const radar = f.plural(o.radar, { one: '\u00a0image radar', many: '\u00a0d’images radar', other: '\u00a0images radar' })
-        out.push(' · ', strong(f.int(o.radar)), `${radar} (Sentinel-1, 20\u00a0m)`)
+        out.push(' · ', strong(f.int(o.radar)), `${radar} (20\u00a0m)`)
       }
       if (o.geo) {
         const geo = f.plural(o.geo, {
@@ -289,9 +289,8 @@ const results: typeof en = {
       `${dayMonth(from.ms, 'UTC')} ${from.time} → ${dayMonth(to.ms, 'UTC')} ${to.time}\u00a0UTC`,
     ],
     percent: (pct: number) => `${f.int(pct)}\u00a0%`,
-    slow: 'Le Planetary Computer et la NASA produisent chaque image à la demande\u00a0: cette étape peut prendre quelques secondes.',
-    verySlow:
-      'Les archives d’images tardent à répondre. Faute de réponse, les passages seront tout de même affichés d’après la géométrie orbitale, et nous le signalerons.',
+    slow: 'Ça charge encore. L’espace, c’est plutôt loin.',
+    verySlow: 'Les photos des satellites prennent tout leur temps.',
     // Never *image de [PLACE]* or *de [SAT]* (fr.md §5.1, §5.2).
     sharedAlt: (sat: string | undefined, place: string) => `Image prise par ${sat ?? 'un satellite'}, centrée sur ${place}, partagée avec vous.`,
     sharedCaption: (sat: string | undefined, place: string, when?: PlaceWhen): Rich => [
@@ -386,6 +385,7 @@ const results: typeof en = {
     sentinel2: (m: number) => `Sentinel-2 L2A · ${m}\u00a0m`,
     landsat: (m: number) => `Landsat C2 L2 · ${m}\u00a0m`,
     sentinel1: (m: number) => `Radar Sentinel-1 · ${m}\u00a0m`,
+    nisar: (m: number) => `Radar NISAR · ${m}\u00a0m`,
     other: (m: number) => `${m}\u00a0m`,
   },
   pixel: { m: (m: number) => `${m}\u00a0m`, km: (km: number) => `${km}\u00a0km` },
@@ -394,6 +394,9 @@ const results: typeof en = {
   timelapse: {
     title: 'Au fil des ans',
     sub: 'Ce lieu, année après année',
+    noEarly: 'Pas de vue ancienne dégagée ici',
+    finding: 'Recherche de la plus ancienne vue dégagée',
+    noAnswer: 'Les archives n’ont pas répondu',
   },
   colophon: {
     ask: 'Aidez Watched à rester gratuit :)',

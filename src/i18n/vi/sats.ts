@@ -23,8 +23,6 @@ const sats: typeof en = {
 
     // ── Weather satellites in polar orbit ──
     noaaViirs: 'Cảm biến VIIRS quét dải rộng 3.040 km, phủ toàn bộ hành tinh hai lần mỗi ngày.',
-    suomiNpp: 'Cảm biến VIIRS đầu tiên trên quỹ đạo, quét dải rộng 3.040 km từ năm 2011.',
-    terra: 'Cảm biến MODIS đã quan sát toàn bộ hành tinh, mỗi lần một dải 2.330 km, từ năm 1999.',
     aqua: 'Cảm biến MODIS đã quan sát toàn bộ hành tinh, mỗi lần một dải 2.330 km, từ năm 2002.',
     metop: 'Vệ tinh khí tượng quỹ đạo cực của châu Âu; cảm biến AVHRR phủ dải quét 2.900 km với độ phân giải 1,1 km.',
     sentinel3: 'Thiết bị OLCI ghi lại màu sắc của đất liền và đại dương ở 21 kênh, trên dải quét 1.270 km.',
@@ -70,6 +68,12 @@ const sats: typeof en = {
     spot7: 'Vệ tinh song sinh của SPOT 6, do Azerbaijan vận hành với tên Azersky.',
     kompsat3: 'Máy chụp của Hàn Quốc với điểm ảnh toàn sắc 70 cm.',
     kompsat3a: 'Máy chụp của Hàn Quốc với điểm ảnh toàn sắc 55 cm và một kênh hồng ngoại.',
+    kompsat7: 'Máy chụp của Hàn Quốc với điểm ảnh toàn sắc 30 cm.',
+    spaceEyeT: 'Máy chụp của Hàn Quốc với điểm ảnh toàn sắc 25 cm.',
+    satellogic: 'Máy chụp NewSat của Satellogic, điểm ảnh khoảng 1 m hoặc nét hơn.',
+    grus: 'Máy chụp thương mại của Nhật Bản, điểm ảnh khoảng 2,5 m hoặc nét hơn.',
+    cartosat: 'Máy chụp của chính phủ Ấn Độ với điểm ảnh toàn sắc dưới 1 m.',
+    iride: 'Vệ tinh chụp ảnh cỡ nhỏ thuộc chương trình quan sát Trái Đất IRIDE của Ý.',
     /** "Sub-metre imagers" is their pixel, not their size: *máy chụp có điểm ảnh dưới 1 m* */
     jilin1: 'Thuộc chòm vệ tinh thương mại Jilin-1 của Trung Quốc, với máy chụp có điểm ảnh dưới 1 m.',
     superview: 'Máy chụp thương mại của Trung Quốc, điểm ảnh khoảng 50 cm hoặc nét hơn.',

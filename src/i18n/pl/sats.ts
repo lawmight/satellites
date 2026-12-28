@@ -25,8 +25,6 @@ const sats: typeof en = {
 
     // ── Weather satellites in polar orbit ──
     noaaViirs: 'Jego instrument VIIRS omiata pas obrazowania o\u00a0szerokości 3040\u00a0km, obejmując całą planetę dwa razy na dobę.',
-    suomiNpp: 'Pierwszy instrument VIIRS na orbicie: od 2011\u00a0r. omiata pas obrazowania o\u00a0szerokości 3040\u00a0km.',
-    terra: 'Jego instrument MODIS od 1999\u00a0r. obserwuje całą planetę pasami o\u00a0szerokości 2330\u00a0km.',
     aqua: 'Jego instrument MODIS od 2002\u00a0r. obserwuje całą planetę pasami o\u00a0szerokości 2330\u00a0km.',
     metop: 'Europejski satelita pogodowy na orbicie okołobiegunowej; jego instrument AVHRR obejmuje pas obrazowania o\u00a0szerokości 2900\u00a0km z\u00a0pikselem 1,1\u00a0km.',
     sentinel3: 'Jego instrument OLCI rejestruje barwę lądów i\u00a0oceanów w\u00a021\u00a0kanałach, w\u00a0pasie obrazowania o\u00a0szerokości 1270\u00a0km.',
@@ -70,6 +68,12 @@ const sats: typeof en = {
     spot7: 'Bliźniak satelity SPOT 6, eksploatowany przez Azerbejdżan jako Azersky.',
     kompsat3: 'Koreański satelita obserwacyjny z\u00a0pikselem panchromatycznym 70\u00a0cm.',
     kompsat3a: 'Koreański satelita obserwacyjny z\u00a0pikselem panchromatycznym 55\u00a0cm i\u00a0kanałem podczerwieni.',
+    kompsat7: 'Koreański satelita obserwacyjny z\u00a0pikselem panchromatycznym 30\u00a0cm.',
+    spaceEyeT: 'Koreański satelita obserwacyjny z\u00a0pikselem panchromatycznym 25\u00a0cm.',
+    satellogic: 'Satelita obserwacyjny NewSat firmy Satellogic z\u00a0pikselem ok.\u00a01\u00a0m lub mniejszym.',
+    grus: 'Japoński komercyjny satelita obserwacyjny z\u00a0pikselem ok.\u00a02,5\u00a0m lub mniejszym.',
+    cartosat: 'Indyjski rządowy satelita obserwacyjny z\u00a0pikselem panchromatycznym mniejszym niż metr.',
+    iride: 'Mały satelita obserwacyjny włoskiego programu obserwacji Ziemi IRIDE.',
     jilin1: 'Część chińskiej komercyjnej konstelacji Jilin-1, z\u00a0kamerami o\u00a0pikselu mniejszym niż metr.',
     superview: 'Chiński komercyjny satelita obserwacyjny z\u00a0pikselem ok.\u00a050\u00a0cm lub mniejszym.',
     gaofenWideField: 'Chiński rządowy satelita obserwacyjny z\u00a0kamerą panchromatyczną o\u00a0pikselu 2\u00a0m i\u00a0kamerami szerokopolowymi o\u00a0pikselu 16\u00a0m.',

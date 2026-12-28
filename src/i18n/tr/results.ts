@@ -128,7 +128,7 @@ const results: typeof en = {
     counted: (o: { detailed: number; mosaics: number; radar: number; geo: number; passes: number; satellites: number }): Rich => {
       const out: Part[] = [strong(f.int(o.detailed)), ' ayrıntılı görüntü (Sentinel-2, Landsat, 10–30 m)']
       if (o.mosaics) out.push(' · ', strong(f.int(o.mosaics)), ' meteoroloji mozaiği (günlük, 250–375 m)')
-      if (o.radar) out.push(' · ', strong(f.int(o.radar)), ' radar görüntüsü (Sentinel-1, 20 m)')
+      if (o.radar) out.push(' · ', strong(f.int(o.radar)), ' radar görüntüsü (20 m)')
       // The noun follows the count, the source goes in the parentheses, as in the items before it: *4 yerdurağan
       // meteoroloji uydularından* would read as a plural noun after a numeral.
       const geo = ' tam disk görüntüsü (yerdurağan meteoroloji uyduları, 2–5 km; her birinin en yenisi gösteriliyor)'
@@ -219,9 +219,8 @@ const results: typeof en = {
     ],
     percent: (pct: number) => `%${f.int(pct)}`,
     // A comma after the subject (§5.1, §6.1), or *NASA görüntüleri* reads first as "NASA images".
-    slow: 'Planetary Computer ve NASA, görüntüleri istek üzerine işliyor; bu adım birkaç saniye sürebilir.',
-    verySlow:
-      'Görüntü arşivleri geç yanıt veriyor. Yanıt gelmezse geçişler yine de yörünge geometrisinden gösterilir; bunu da belirtiriz.',
+    slow: 'Hâlâ yükleniyor. Uzay epey uzak.',
+    verySlow: 'Uydu fotoğrafları hiç acele etmiyor.',
     // A nameless satellite: the frame writes *Bir uydu* / *bir uydu* itself (§5.2).
     sharedAlt: (sat: string | undefined, place: string) => `${sat ?? 'Bir uydu'} görüntüsü: ${place}. Seninle paylaşıldı.`,
     sharedCaption: (sat: string | undefined, place: string, when?: PlaceWhen): Rich => [
@@ -320,6 +319,7 @@ const results: typeof en = {
     sentinel2: (m: number) => `Sentinel-2 L2A · ${m} m`,
     landsat: (m: number) => `Landsat C2 L2 · ${m} m`,
     sentinel1: (m: number) => `Sentinel-1 radar · ${m} m`,
+    nisar: (m: number) => `NISAR radar · ${m} m`,
     other: (m: number) => `${m} m`,
   },
   pixel: { m: (m: number) => `${m} m`, km: (km: number) => `${km} km` },
@@ -328,6 +328,9 @@ const results: typeof en = {
   timelapse: {
     title: 'Zaman atlamalı',
     sub: 'Bu yer, yıl yıl',
+    noEarly: 'Buranın bulutsuz eski görüntüsü yok',
+    finding: 'En eski bulutsuz görüntü aranıyor',
+    noAnswer: 'Arşiv yanıt vermedi',
   },
   colophon: {
     ask: 'Watched’ın ücretsiz kalmasına destek ol :)',

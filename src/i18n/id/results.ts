@@ -110,7 +110,7 @@ const results: typeof en = {
     counted: (o: { detailed: number; mosaics: number; radar: number; geo: number; passes: number; satellites: number }): Rich => {
       const out: Part[] = [strong(f.int(o.detailed)), ' citra rinci (Sentinel-2, Landsat, 10–30 m)']
       if (o.mosaics) out.push(' · ', strong(f.int(o.mosaics)), ' mosaik cuaca harian (250–375 m)')
-      if (o.radar) out.push(' · ', strong(f.int(o.radar)), ' citra radar (Sentinel-1, 20 m)')
+      if (o.radar) out.push(' · ', strong(f.int(o.radar)), ' citra radar (20 m)')
       if (o.geo) {
         out.push(' · ', strong(f.int(o.geo)), ' citra cakram penuh dari satelit cuaca geostasioner (2–5 km; citra terbaru setiap satelit ditampilkan)')
       }
@@ -205,9 +205,8 @@ const results: typeof en = {
       `${dayMonth(from.ms, 'UTC')} ${from.time} → ${dayMonth(to.ms, 'UTC')} ${to.time} UTC`,
     ],
     percent: (pct: number) => `${f.int(pct)}%`,
-    slow: 'Planetary Computer dan NASA memproses citra saat diminta; langkah ini bisa butuh beberapa detik.',
-    verySlow:
-      'Arsip citra lambat merespons. Jika arsip tidak juga merespons, lintasan tetap ditampilkan dari geometri orbit, dan kami akan menyebutkannya.',
+    slow: 'Masih memuat. Luar angkasa memang jauh.',
+    verySlow: 'Foto satelitnya sedang santai rupanya.',
     sharedAlt: (sat: string | undefined, place: string) => `${sat ? `Citra ${sat}` : 'Citra satelit'} dari ${place}, dibagikan kepadamu.`,
     /** "… · Min, 1 Nov 16:14": the day and its clock as a pass row's spoken label sets them */
     sharedCaption: (sat: string | undefined, place: string, when?: PlaceWhen): Rich => [
@@ -306,6 +305,7 @@ const results: typeof en = {
     sentinel2: (m: number) => `Sentinel-2 L2A · ${px(m)} m`,
     landsat: (m: number) => `Landsat C2 L2 · ${px(m)} m`,
     sentinel1: (m: number) => `Radar Sentinel-1 · ${px(m)} m`,
+    nisar: (m: number) => `Radar NISAR · ${px(m)} m`,
     other: (m: number) => `${px(m)} m`,
   },
   pixel: { m: (m: number) => `${px(m)} m`, km: (km: number) => `${px(km)} km` },
@@ -314,6 +314,9 @@ const results: typeof en = {
   timelapse: {
     title: 'Time-lapse',
     sub: 'Tempat ini, dari tahun ke tahun',
+    noEarly: 'Tidak ada foto lama yang cerah di sini',
+    finding: 'Mencari foto cerah tertua',
+    noAnswer: 'Arsip tidak merespons',
   },
   colophon: {
     ask: 'Bantu Watched tetap gratis :)',

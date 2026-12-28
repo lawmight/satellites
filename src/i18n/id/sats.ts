@@ -22,8 +22,6 @@ const sats: typeof en = {
 
     // ── Weather satellites in polar orbit ──
     noaaViirs: 'Sensor VIIRS-nya memindai dengan sapuan selebar 3.040 km, mencakup seluruh planet dua kali sehari.',
-    suomiNpp: 'Sensor VIIRS pertama di orbit, memindai dengan sapuan selebar 3.040 km sejak 2011.',
-    terra: 'Sensor MODIS-nya mengawasi seluruh planet sejak 1999, selebar 2.330 km per lintasan.',
     aqua: 'Sensor MODIS-nya mengawasi seluruh planet sejak 2002, selebar 2.330 km per lintasan.',
     metop: 'Satelit cuaca Eropa di orbit kutub; sensor AVHRR-nya memindai dengan sapuan selebar 2.900 km dan piksel 1,1 km.',
     sentinel3: 'Sensor OLCI-nya merekam warna daratan dan laut pada 21 kanal, dengan sapuan selebar 1.270 km.',
@@ -69,6 +67,12 @@ const sats: typeof en = {
     spot7: 'Kembaran SPOT 6, dioperasikan Azerbaijan dengan nama Azersky.',
     kompsat3: 'Satelit pencitraan Korea Selatan dengan piksel pankromatik 70 cm.',
     kompsat3a: 'Satelit pencitraan Korea Selatan dengan piksel pankromatik 55 cm dan satu kanal inframerah.',
+    kompsat7: 'Satelit pencitraan Korea Selatan dengan piksel pankromatik 30 cm.',
+    spaceEyeT: 'Satelit pencitraan Korea Selatan dengan piksel pankromatik 25 cm.',
+    satellogic: 'Satelit pencitraan NewSat milik Satellogic dengan piksel sekitar 1 m atau lebih kecil.',
+    grus: 'Satelit pencitraan komersial Jepang dengan piksel sekitar 2,5 m atau lebih kecil.',
+    cartosat: 'Satelit pencitraan pemerintah India dengan piksel pankromatik kurang dari 1 m.',
+    iride: 'Satelit pencitraan kecil dalam program pengamatan Bumi IRIDE milik Italia.',
     jilin1: 'Bagian dari konstelasi komersial Jilin-1 asal Tiongkok, dengan piksel kurang dari 1 m.',
     superview: 'Satelit pencitraan komersial Tiongkok dengan piksel sekitar 50 cm atau lebih kecil.',
     gaofenWideField: 'Satelit pencitraan pemerintah Tiongkok dengan kamera pankromatik 2 m dan kamera medan pandang lebar 16 m.',

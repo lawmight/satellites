@@ -41,10 +41,11 @@ export type EventType =
 /**
  * Which place's Buy Me a Coffee link was pressed (src/ui/results/Colophon.tsx): the results' bar, the share sheet's
  * foot, the row closing the results, About's credit, the time-lapse's video, the landing (0029); the line under
- * About's intro (0030). 0030 also allows 'computing', the computing screen's line, taken out on 2026-11-24 (owner): the
- * admin page still names the presses it had.
+ * About's intro (0030); the landing's banner for a returning browser, and the results' bar on a browser's first and
+ * second result, under the photos (0034: 'bar' stays the bar from the third result on). 0030 also allows 'computing',
+ * the computing screen's line, taken out on 2026-11-24 (owner): the admin page still names the presses it had.
  */
-export type SupportFrom = 'bar' | 'share' | 'results' | 'about' | 'timelapse' | 'landing' | 'about_top'
+export type SupportFrom = 'bar' | 'bar_early' | 'share' | 'results' | 'about' | 'timelapse' | 'landing' | 'about_top' | 'welcome'
 export type ShareAction = 'x' | 'copy_link' | 'copy_image' | 'save_png' | 'native'
 /** Where a share sheet was opened from: the headline's Share, the lead photo's caption, the photo viewer, the pass view. */
 export type ShareFrom = 'headline' | 'hero' | 'viewer' | 'pass'
@@ -119,7 +120,7 @@ const round1 = (n: number) => {
   return r === 0 ? 0 : r // no -0
 }
 
-/** The 0.1° (~10 km) grid cell id, in record_lookup's format: '43.5,-80.5'. */
+/** The 0.1° (~10 km) grid cell id, in the format the database's clean_cell keeps: '43.5,-80.5'. */
 export function cellOf(lat: number, lon: number): string | undefined {
   if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return undefined
   let lo = round1(lon)

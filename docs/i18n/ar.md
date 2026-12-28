@@ -522,7 +522,7 @@ These are the agreed forms. Write the rest of each namespace from them.
 |---|---|
 | `share` · `shareWeekLabel` | `مشاركة` · `مشاركة هذا الأسبوع في [PLACE]` / `مشاركة ذلك الأسبوع في [PLACE]` |
 | `verdictGroup` · `verdictReadout` | `مرات المرور بحسب الحكم. كل منها ينقل إلى قائمته.` · `31 مرة: رصد` |
-| `notes.counted` | `**12** صورة مفصّلة (Sentinel-2، Landsat، 10–30 م) · **31** صورة فسيفساء طقس يومية (250–375 م) · **4** صور رادارية (Sentinel-1، 20 م) · **1,008** صور للقرص الكامل من أقمار الطقس الثابتة (2–5 كم؛ تُعرض أحدث صورة من كل منها). فُحصت 1,234 مرة مرور لعدد 250 من أقمار التصوير والمحطات المأهولة.` (each noun by its count's category) |
+| `notes.counted` | `**12** صورة مفصّلة (Sentinel-2، Landsat، 10–30 م) · **31** صورة فسيفساء طقس يومية (250–375 م) · **4** صور رادارية (20 م) · **1,008** صور للقرص الكامل من أقمار الطقس الثابتة (2–5 كم؛ تُعرض أحدث صورة من كل منها). فُحصت 1,234 مرة مرور لعدد 250 من أقمار التصوير والمحطات المأهولة.` (each noun by its count's category) |
 | `notes.passTimes` | `أوقات المرور هي اللحظات التي كان فيها كل قمر صناعي أقرب ما يكون إلى [PLACE]، محسوبة من عناصر مدارية عامة (جُلبت 2026-11-08 03:31Z). الأوقات المحلية بتوقيت America/Toronto.` |
 | `sheetLabel` · `computingPasses` | `الأقمار الصناعية فوق [PLACE]` · `جارٍ حساب مرات المرور` |
 | `sections` | `الملخص` · `مرات المرور` · `رصد متواصل` |
@@ -540,7 +540,7 @@ These are the agreed forms. Write the rest of each namespace from them.
 | `computing.stages` | `كتالوج المدارات` / `حُمّل الكتالوج` · `حساب المدارات · 7 أيام` / `حُسبت المدارات` · `أرشيف Sentinel-2 + Landsat` / `اكتمل البحث في الأرشيفات` · `مطابقة المشاهد بمرات المرور` / `طوبقت المشاهد` |
 | `computing` misc | `ready` `التقرير جاهز` · `ok` `تم` · `seconds` `1.84 ث` · `percent` `42%` |
 | `computing.window` | `[strong('نافذة 7 أيام · '), '1 نوفمبر 05:47 ← 8 نوفمبر 05:47 UTC']` |
-| `computing.slow` · `verySlow` | `يرسم أرشيف Planetary Computer وناسا الصور عند الطلب؛ قد تستغرق هذه الخطوة بضع ثوانٍ.` · `أرشيفات الصور بطيئة في الرد. إن لم تستجب، فستظهر مرات المرور من الحسابات المدارية مع ذلك، وسنذكر ذلك.` |
+| `computing.slow` · `verySlow` | `ما زلنا نحمّل الصور. الفضاء بعيد جدًا.` · `صور الأقمار الصناعية تأخذ كل وقتها.` |
 | `computing.sharedAlt` · `sharedCaption` | `صورة [PLACE] من القمر الصناعي [SAT]، تمت مشاركتها معك.` · `[strong('تمت مشاركته معك'), ' · القمر الصناعي [SAT] رصد [PLACE] · الأحد، 1 نوفمبر، 11:21']` (nameless: `صورة [PLACE] من قمر صناعي…` · `رصد قمر صناعي [PLACE]`) |
 | `geo.none` | `لا يرى أي قمر طقس ثابت عامل هذا المكان فوق زاوية ارتفاع 5°.` |
 | `geo.facts` | `0.0°E · 42.3° ارتفاعًا · كل 10 د` |
@@ -937,7 +937,7 @@ A Latin service, archive, agency or company name is never a bare subject. Give i
 - `لم تستجب خدمة NASA GIBS في الوقت المناسب، لذا لا تظهر صور أقمار الطقس.`
 - `تعذّر الوصول إلى Planetary Computer.`
 - `يُرسل موقعك إلى خدمة Photon لتسمية المكان.`
-- `ينشرها موقع CelesTrak …`، `يرسم أرشيف Planetary Computer وناسا الصور عند الطلب`، `يرصد جهاز VIIRS الأرض كلها`.
+- `ينشرها موقع CelesTrak …`، `يرصد جهاز VIIRS الأرض كلها`.
 
 Never write the dual of a head noun before names (`أرشيفا`، `أرشيفي`، `قمرا`): it misreads as an accusative or as "my
 archive". Repeat the noun instead: `أرشيف Sentinel-2 وأرشيف Landsat`، `قمر الرادار Umbra وقمر الرادار Capella`.
@@ -1216,7 +1216,7 @@ request, a service, stored data, or a byte for a non-Arabic visitor.
      filed under Arabic shards. They resolve to the same place record, which is shown and stored under its canonical
      name.
    - Geocoders stay asked in English. Never add `language=ar`. Place names are data (`src/i18n/en/geo.ts`): one town is
-     one row in the stats, the lookups and the share links whatever the visitor's language.
+     one row in the stats and the share links whatever the visitor's language.
 8. **Country names** come from `Intl.DisplayNames(['ar-u-nu-latn'], { type: 'region' })` in the long style. Hong Kong and
    Macao take the short style for length (`هونغ كونغ`، `مكاو`), and so does Palestine (`فلسطين`, owner, 2026-11-19, §8):
    `shownCountryName` in `src/imagery/localPlaces.ts`, display only.
