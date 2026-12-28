@@ -90,6 +90,11 @@ jobs:
             if [ -n "$human" ]; then
               echo "Keeping ${SYNC_BRANCH}; it has commits that are not from the sync bot."
               kept=true
+              if git grep -q '^<<<<<<< ' "origin/${SYNC_BRANCH}"; then
+                resolved=false
+              else
+                resolved=true
+              fi
             fi
           fi
           if [ "${kept:-}" != "true" ]; then
@@ -117,24 +122,34 @@ jobs:
                 continue
               fi
               if [ -f "$path" ]; then
+                tmp=$(mktemp)
                 {
                   echo "<<<<<<< fork"
                   cat "$path"
+                  # A missing trailing newline would glue the separator to the last line.
+                  if [ -s "$path" ] && [ "$(tail -c 1 "$path" | wc -l)" -eq 0 ]; then
+                    echo
+                  fi
                   echo "======="
                   echo "deleted on the other side"
                   echo ">>>>>>> upstream"
-                } > "${path}.sync-conflict"
-                mv "${path}.sync-conflict" "$path"
+                } > "$tmp"
+                mv "$tmp" "$path"
                 continue
               fi
               if git cat-file -e "upstream/main:${path}" 2>/dev/null; then
+                tmp=$(mktemp)
                 {
                   echo "<<<<<<< fork"
                   echo "deleted on the fork"
                   echo "======="
                   git show "upstream/main:${path}"
-                  echo ">>>>>>> upstream"
-                } > "$path"
+                } > "$tmp"
+                if [ -s "$tmp" ] && [ "$(tail -c 1 "$tmp" | wc -l)" -eq 0 ]; then
+                  echo >> "$tmp"
+                fi
+                echo ">>>>>>> upstream" >> "$tmp"
+                mv "$tmp" "$path"
                 continue
               fi
               echo "::error title=Unmarked conflict::${path} conflicted without conflict markers. Resolve it by hand."
@@ -149,7 +164,17 @@ jobs:
           fi
 
           title="chore: sync upstream/main (conflicts)"
-          body="$(cat <<'EOF'
+          if [ "${resolved:-}" = "true" ]; then
+            body="$(cat <<'EOF'
+          ## Upstream sync: resolution is on this branch
+
+          A maintainer resolved the conflict on `sync/upstream-main`.
+
+          Merge this pull request to update `main`. The next sync keeps this branch while those resolution commits remain.
+          EOF
+          )"
+          else
+            body="$(cat <<'EOF'
           ## Upstream sync: conflicts need manual resolution
 
           GitHub could not merge `dev-Armaan/satellites` into this fork.
@@ -159,6 +184,7 @@ jobs:
           The scheduled Sync upstream run stays green while this pull request is open.
           EOF
           )"
+          fi
           body="$(printf '%s\n' "$body" | sed -E 's/^[[:space:]]{2}//')"
           existing="$(gh api "repos/${GITHUB_REPOSITORY}/pulls?head=${GITHUB_REPOSITORY_OWNER}:${SYNC_BRANCH}&base=main&state=open" --jq '.[0].number // empty')"
           set +e
